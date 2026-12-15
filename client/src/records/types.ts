@@ -10,6 +10,7 @@ export type FormState = {
   id: number | null;
   datetime: string;
   method: string;
+  inspiration: RecordItem["inspiration"];
   partner: RecordItem["partner"];
   amount: number | null;
   pleasure: number | null;

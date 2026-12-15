@@ -66,7 +66,7 @@ export function DaySheet({
               <h3 className="mt-3 mb-3 border-t border-[var(--border)] pt-4 font-bold">＋ もう1回追加</h3>
             </>
           ) : (
-            <p className="mb-4 text-sm text-[var(--dim)]">この日はまだ記録がありません。そのまま記録できます。日時以外はぜんぶ任意です。</p>
+            <p className="mb-4 text-sm text-[var(--dim)]">この日はまだ記録がありません。そのまま記録できます。</p>
           )}
           <RecordFormFields form={form} set={set} idPrefix="day" />
           {weight != null && (
@@ -98,7 +98,7 @@ export function DaySheet({
             onClick={onAddUrge}
           >
             <FlameIcon size={18} />
-            この日にソワソワも記録する
+            この日にほてほても記録する
           </button>
         </div>
       </div>

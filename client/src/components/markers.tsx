@@ -1,4 +1,4 @@
-/* クレヨン手描き風の炎（ソワソワマーク） */
+/* クレヨン手描き風の炎（ほてほてマーク） */
 export function FlameIcon({ filled = true, size = 26, onAccent = false }: { filled?: boolean; size?: number; onAccent?: boolean }) {
   const stroke = onAccent ? "#ffffff" : "var(--flame-deep)";
   const fill = onAccent ? "#ffffff" : "var(--flame)";

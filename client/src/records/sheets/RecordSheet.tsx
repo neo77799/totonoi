@@ -38,7 +38,7 @@ export function RecordSheet({
           <button type="button" aria-label="シートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>×</button>
         </div>
         <div className="overflow-y-auto px-5 pb-2">
-          <p className="mb-4 text-sm text-[var(--dim)]">{subtitle ?? "日時以外はぜんぶ任意です。気が向いたところだけどうぞ。"}</p>
+          {subtitle && <p className="mb-4 text-sm text-[var(--dim)]">{subtitle}</p>}
           <RecordFormFields form={form} set={set} idPrefix="rec" />
         </div>
         <div className="pb-safe shrink-0 border-t border-[var(--border)] px-5 pt-3">

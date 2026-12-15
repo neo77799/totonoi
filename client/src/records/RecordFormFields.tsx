@@ -2,7 +2,7 @@ import { useState } from "react";
 import { RankPicker } from "../components/ranks";
 import { FIELDS } from "./action-fields";
 import { localInputValue } from "./dates";
-import { ALL_METHODS, METHODS_PARTNER, METHODS_SELF } from "./labels";
+import { ALL_METHODS, INSPIRATION_LABELS, INSPIRATIONS, METHODS_PARTNER, METHODS_SELF } from "./labels";
 import type { FormState } from "./types";
 
 /* 記録フォームの入力部品（編集シートと、その日のシートで共通） */
@@ -17,6 +17,7 @@ export function RecordFormFields({
 }) {
   const hasDetails =
     (form.method !== "" && !ALL_METHODS.includes(form.method)) ||
+    form.inspiration != null ||
     form.amount != null ||
     form.pleasure != null ||
     form.weight.trim() !== "" ||
@@ -95,7 +96,7 @@ export function RecordFormFields({
         className="mb-3 flex w-full items-center justify-between rounded-2xl bg-[var(--surface-soft)] px-4 py-3 text-sm font-bold"
         onClick={() => setDetailsOpen((o) => !o)}
       >
-        <span>詳細（そのほか・量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
+        <span>詳細（そのほか・おかず・量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
         <span aria-hidden="true">{detailsOpen ? "▴" : "▾"}</span>
       </button>
       {detailsOpen && (
@@ -108,6 +109,16 @@ export function RecordFormFields({
             value={ALL_METHODS.includes(form.method) ? "" : form.method}
             onChange={(e) => set({ method: e.target.value })}
           />
+          <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-inspiration`}>おかず</label>
+          <select
+            id={`${idPrefix}-inspiration`}
+            className="mb-4 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+            value={form.inspiration ?? ""}
+            onChange={({ currentTarget }) => set({ inspiration: INSPIRATIONS.find((value) => value === currentTarget.value) ?? null })}
+          >
+            <option value="">選択なし</option>
+            {INSPIRATIONS.map((value) => <option key={value} value={value}>{INSPIRATION_LABELS[value]}</option>)}
+          </select>
           <div className="mb-4 space-y-2 rounded-2xl bg-[var(--surface-soft)] p-3">
             <RankPicker label="量" kind="drop" value={form.amount} onChange={(v) => set({ amount: v })} />
             <RankPicker label="気持ちよさ" kind="heart" value={form.pleasure} onChange={(v) => set({ pleasure: v })} />

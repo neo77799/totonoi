@@ -34,9 +34,9 @@ export function useRecordMutations({
     onSuccess: ({ urge }, args) => {
       closeUrge();
       closeDay();
-      if (args.id != null) showToast("ソワソワ記録を更新しました");
+      if (args.id != null) showToast("ほてほて記録を更新しました");
       else {
-        showToast(`ソワソワ Lv${urge.level} を${effectiveMode === "test" ? "検証データに" : "本番データに"}記録しました`, undefined, urge);
+        showToast(`ほてほて Lv${urge.level} を${effectiveMode === "test" ? "検証データに" : "本番データに"}記録しました`, undefined, urge);
         showReaction("shy", { level: urge.level });
       }
     },
@@ -48,7 +48,7 @@ export function useRecordMutations({
     mutationFn: (id: number) => api.deleteUrge({ id, dataset: effectiveMode }),
     onSuccess: () => {
       closeUrge();
-      showToast("ソワソワ記録を消しました");
+      showToast("ほてほて記録を消しました");
     },
     onError: () => setUrgeError("削除に失敗しました。"),
     onSettled: invalidate,
@@ -87,6 +87,7 @@ export function useRecordMutations({
         dataset: effectiveMode,
         occurredAt: toOccurredAt(f.datetime),
         method: f.method.trim() || null,
+        inspiration: f.inspiration,
         partner: f.partner,
         amount: f.amount,
         pleasure: f.pleasure,

@@ -7,16 +7,16 @@ import type { ChartData } from "../useChartData";
 export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeChart"]; stats: Stats }) {
   return (
     <>
-      <h2 className="pt-2 text-base font-bold">ソワソワ</h2>
+      <h2 className="pt-2 text-base font-bold">ほてほて</h2>
       <div className="rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
         <h2 className="mb-1 flex items-center gap-2 font-bold">
           <FlameIcon size={20} />
-          ソワソワ度の推移
+          ほてほて度の推移
         </h2>
-        <p className="mb-2 text-sm text-[var(--dim)]">直近20回分のソワソワ度（1〜5）</p>
+        <p className="mb-2 text-sm text-[var(--dim)]">直近20回分のほてほて度（1〜5）</p>
         {urgeChart.length === 0 ? (
           <p className="py-4 text-center text-sm text-[var(--dim)]">
-            ホームの「今ソワソワしてる」から記録すると、ここに推移が出ます。
+            ホームの「今ほてほてしてる」から記録すると、ここに推移が出ます。
           </p>
         ) : (
           <div className="h-44">
@@ -26,7 +26,7 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                 <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
                 <Tooltip
-                  formatter={(value) => [`Lv${value ?? ""}（${URGE_LABELS[Number(value)] ?? ""}）`, "ソワソワ度"]}
+                  formatter={(value) => [`Lv${value ?? ""}（${URGE_LABELS[Number(value)] ?? ""}）`, "ほてほて度"]}
                   contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }}
                 />
                 <Line type="monotone" dataKey="level" stroke="var(--flame)" strokeWidth={3} dot={{ r: 4, fill: "var(--flame)" }}><LabelList dataKey="level" position="top" style={{ fontSize: 11, fill: "var(--dim)", fontWeight: 700 }} /></Line>
@@ -37,10 +37,10 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
       </div>
 
       <div className="rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
-        <h2 className="mb-1 font-bold">ブランクとソワソワ度の関係</h2>
-        <p className="mb-2 text-sm text-[var(--dim)]">前回ととのってから何日目のソワソワかで分けた、度合いの平均</p>
+        <h2 className="mb-1 font-bold">ブランクとほてほて度の関係</h2>
+        <p className="mb-2 text-sm text-[var(--dim)]">前回ととのってから何日目のほてほてかで分けた、度合いの平均</p>
         {stats.blankVsUrge.every((b) => b.count === 0) ? (
-          <p className="py-4 text-center text-sm text-[var(--dim)]">ととのい記録のあとにソワソワを記録すると、ここに関係が出ます。</p>
+          <p className="py-4 text-center text-sm text-[var(--dim)]">ととのい記録のあとにほてほてを記録すると、ここに関係が出ます。</p>
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
@@ -51,7 +51,7 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
                 <Tooltip
                   formatter={(value, _name, item) => [
                     item?.payload?.count ? `平均 Lv${value}（${item.payload.count}回）` : "記録なし",
-                    "ソワソワ度",
+                    "ほてほて度",
                   ]}
                   contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }}
                 />
@@ -66,13 +66,13 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
       </div>
 
       <div className="rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
-        <h2 className="mb-1 font-bold">ソワソワから、ととのうまで</h2>
+        <h2 className="mb-1 font-bold">ほてほてから、ととのうまで</h2>
         <p className="mb-2 text-sm text-[var(--dim)]">
-          ソワソワ記録のあと、次にととのうまでの時間
-          {stats.pendingUrges > 0 && `（まだととのっていないソワソワが${stats.pendingUrges}回あります）`}
+          ほてほて記録のあと、次にととのうまでの時間
+          {stats.pendingUrges > 0 && `（まだととのっていないほてほてが${stats.pendingUrges}回あります）`}
         </p>
         {stats.waitCount === 0 ? (
-          <p className="py-4 text-center text-sm text-[var(--dim)]">ソワソワのあとにととのうと、ここに待ち時間が出ます。</p>
+          <p className="py-4 text-center text-sm text-[var(--dim)]">ほてほてのあとにととのうと、ここに待ち時間が出ます。</p>
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">

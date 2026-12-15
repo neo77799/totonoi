@@ -33,7 +33,7 @@ export function useTotomaru(
   const [messageSeed, setMessageSeed] = useState(() => Math.floor(Math.random() * 1000));
   /* 挨拶は開いたときと4タップごとに付ける（毎回だと挨拶ばかりになるため） */
   const [messageTapCount, setMessageTapCount] = useState(0);
-  /* 打刻・ソワソワ・体重記録の直後だけ、ととまるの表情とひとことが反応する */
+  /* 打刻・ほてほて・体重記録の直後だけ、ととまるの表情とひとことが反応する */
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [reactionDetail, setReactionDetail] = useState<ReactionDetail>({});
   const reactionTimer = useRef<number | undefined>(undefined);
@@ -51,7 +51,7 @@ export function useTotomaru(
     setReactionDetail({});
   };
 
-  /* 表情：打刻・体重記録の直後はうれしい／ソワソワ記録直後は照れ、今日ととのったらうれしい、ブランク7日〜は眠そう、それ以外は通常 */
+  /* 表情：打刻・体重記録の直後はうれしい／ほてほて記録直後は照れ、今日ととのったらうれしい、ブランク7日〜は眠そう、それ以外は通常 */
   const mood: Mood =
     reaction === "weight"
       ? "happy"

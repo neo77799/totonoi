@@ -59,7 +59,7 @@ export function CalendarScreen({
             <button
               key={key}
               type="button"
-              aria-label={`${fmtDate(key)}${isToday ? " 今日" : ""}${count ? ` ととのい${count}回` : ""}${urgeCount ? ` ソワソワ${urgeCount}回` : ""}${hasWeight ? " 体重記録あり" : ""}`}
+              aria-label={`${fmtDate(key)}${isToday ? " 今日" : ""}${count ? ` ととのい${count}回` : ""}${urgeCount ? ` ほてほて${urgeCount}回` : ""}${hasWeight ? " 体重記録あり" : ""}`}
               aria-pressed={isSelected}
               onClick={() => onSelect(key)}
               className={`flex aspect-square flex-col items-center justify-center gap-0.5 rounded-2xl text-[15px] transition active:scale-95 ${
@@ -101,7 +101,7 @@ export function CalendarScreen({
       <p className="mt-3 text-center text-sm text-[var(--dim)]">日付をタップすると、そのまま記録できます。</p>
       <ul aria-label="マークの意味" className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-bold text-[var(--dim)]">
         <li className="flex items-center gap-1"><CrayonHeart count={2} onAccent={false} />ととのった日（多いほど重なる）</li>
-        <li className="flex items-center gap-1"><FlameIcon size={17} />ソワソワした日</li>
+        <li className="flex items-center gap-1"><FlameIcon size={17} />ほてほてした日</li>
         <li className="flex items-center gap-1"><CrayonCircle color="#4fbfa0" size={14} />体重記録</li>
         <li className="flex items-center gap-1"><CrayonCircle color="#f27d9d" size={16} />今日</li>
       </ul>

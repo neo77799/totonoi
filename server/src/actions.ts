@@ -1,16 +1,19 @@
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { and, asc, eq } from "drizzle-orm";
+import { INSPIRATIONS } from "./record-inspiration";
 import * as schema from "./schema";
 import { seedTest, seedTestUrges } from "./test-data/seed";
 import { saveWeight } from "./weights";
 
 const datasetEnum = z.enum(["prod", "test"]);
+const inspirationEnum = z.enum(INSPIRATIONS);
 
 const rank = z.number().int().min(1).max(5).nullable().optional();
 const recordFields = {
   dataset: datasetEnum,
   occurredAt: z.string().min(1),
   method: z.string().trim().max(40).nullable().optional(),
+  inspiration: inspirationEnum.nullable().optional(),
   partner: z.enum(["self", "partner"]).nullable().optional(),
   amount: rank,
   pleasure: rank,
@@ -23,6 +26,7 @@ const recordOut = z.object({
   id: z.number(),
   occurredAt: z.string(),
   method: z.string().nullable(),
+  inspiration: inspirationEnum.nullable(),
   partner: z.enum(["self", "partner"]).nullable(),
   amount: z.number().nullable(),
   pleasure: z.number().nullable(),
@@ -34,6 +38,7 @@ const toOut = (r: RecordRow): z.infer<typeof recordOut> => ({
   id: r.id,
   occurredAt: r.occurredAt.toISOString(),
   method: r.method,
+  inspiration: r.inspiration,
   partner: r.partner,
   amount: r.amount,
   pleasure: r.pleasure,
@@ -80,7 +85,7 @@ function recordValues(args: {
 
 export const Actions = {
   listAll: defineAction({
-    description: "指定したデータ区分（prod=本番 / test=検証）のととのい記録・ソワソワ記録・体重記録を取得します。",
+    description: "指定したデータ区分（prod=本番 / test=検証）のととのい記録・ほてほて記録・体重記録を取得します。",
     request: z.object({ dataset: datasetEnum }),
     response: z.object({
       records: z.array(recordOut),
@@ -131,7 +136,7 @@ export const Actions = {
         await seedTest(ctx);
         await db.insert(schema.meta).values({ key: "test_seeded", value: "1" });
       } else if (urgeFlag.length === 0) {
-        /* 既存の検証データにも、ソワソワのサンプルだけ一度足す */
+        /* 既存の検証データにも、ほてほてのサンプルだけ一度足す */
         await seedTestUrges(ctx);
       }
       if (urgeFlag.length === 0) await db.insert(schema.meta).values({ key: "test_urges_seeded", value: "1" });
@@ -169,6 +174,7 @@ export const Actions = {
         .insert(schema.records)
         .values({
           dataset: args.dataset,
+          inspiration: args.inspiration ?? null,
           ...recordValues(args),
         })
         .returning();
@@ -189,6 +195,8 @@ export const Actions = {
         .update(schema.records)
         .set({
           ...recordValues(args),
+          // An omitted field from an older client leaves the existing selection intact.
+          inspiration: args.inspiration,
         })
         .where(and(eq(schema.records.id, args.id), eq(schema.records.dataset, args.dataset)))
         .returning();
@@ -236,7 +244,7 @@ export const Actions = {
   }),
 
   addUrge: defineAction({
-    description: "指定したデータ区分にソワソワ記録を1件追加します（日時とソワソワ度1〜5）。",
+    description: "指定したデータ区分にほてほて記録を1件追加します（日時とほてほて度1〜5）。",
     request: z.object({
       dataset: datasetEnum,
       occurredAt: z.string().min(1),
@@ -262,7 +270,7 @@ export const Actions = {
   }),
 
   updateUrge: defineAction({
-    description: "指定したデータ区分の既存のソワソワ記録（日時・度合い）を更新します。",
+    description: "指定したデータ区分の既存のほてほて記録（日時・度合い）を更新します。",
     request: z.object({
       id: z.number().int().positive(),
       dataset: datasetEnum,
@@ -284,7 +292,7 @@ export const Actions = {
   }),
 
   deleteUrge: defineAction({
-    description: "指定したデータ区分のソワソワ記録を1件削除します。",
+    description: "指定したデータ区分のほてほて記録を1件削除します。",
     request: z.object({ id: z.number().int().positive(), dataset: datasetEnum }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {

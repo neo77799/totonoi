@@ -10,7 +10,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
         <h2 className="mb-1 font-bold">月ごとの回数</h2>
         <p className="mb-2 text-sm text-[var(--dim)]">
           直近6か月（今月は途中まで）・ <span className="font-bold text-[var(--accent-deep)]">ピンク＝ととのい</span> ・{" "}
-          <span className="font-bold text-[var(--flame-deep)]">オレンジ＝ソワソワ</span>
+          <span className="font-bold text-[var(--flame-deep)]">オレンジ＝ほてほて</span>
         </p>
         <div className="h-44">
           <ResponsiveContainer width="100%" height="100%">
@@ -19,7 +19,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
               <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
               <YAxis allowDecimals={false} domain={[0, "dataMax"]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
               <Tooltip
-                formatter={(value, name) => [`${value ?? 0}回`, name === "urgeCount" ? "ソワソワ" : "ととのい"]}
+                formatter={(value, name) => [`${value ?? 0}回`, name === "urgeCount" ? "ほてほて" : "ととのい"]}
                 contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }}
               />
               <Bar dataKey="count" radius={[8, 8, 0, 0]} maxBarSize={22}>
@@ -38,7 +38,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
           </ResponsiveContainer>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
-          {monthChart.map((m) => `${m.label} ととのい${m.count}回・ソワソワ${m.urgeCount}回`).join(" ／ ")}
+          {monthChart.map((m) => `${m.label} ととのい${m.count}回・ほてほて${m.urgeCount}回`).join(" ／ ")}
         </p>
       </div>
 

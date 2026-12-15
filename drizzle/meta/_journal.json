@@ -36,6 +36,13 @@
       "when": 1797269854932,
       "tag": "0005_rename_methods",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797304681000,
+      "tag": "0006_record_inspiration",
+      "breakpoints": true
     }
   ]
 }

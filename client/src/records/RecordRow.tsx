@@ -1,5 +1,6 @@
 import { RankDots } from "../components/ranks";
 import { dateKey, fmtDate, fmtTime } from "./dates";
+import { INSPIRATION_LABELS } from "./labels";
 import type { RecordItem } from "./types";
 
 /* ---------- 記録の1行 ---------- */
@@ -13,11 +14,12 @@ export function RecordRow({
   onEdit: (r: RecordItem) => void;
 }) {
   const key = dateKey(new Date(record.occurredAt));
+  const inspiration = record.inspiration && `おかず ${INSPIRATION_LABELS[record.inspiration]}`;
   return (
     <button
       type="button"
       className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left"
-      aria-label={`${showDate ? `${fmtDate(key)} ` : ""}${fmtTime(record.occurredAt)}の記録を編集`}
+      aria-label={`${showDate ? `${fmtDate(key)} ` : ""}${fmtTime(record.occurredAt)}の記録を編集${inspiration ? `、${inspiration}` : ""}`}
       onClick={() => onEdit(record)}
     >
       {showDate && <span className="font-bold">{fmtDate(key)}</span>}
@@ -30,6 +32,7 @@ export function RecordRow({
       )}
       <RankDots value={record.amount} kind="drop" />
       <RankDots value={record.pleasure} kind="heart" />
+      {inspiration && <span className="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs font-bold">{inspiration}</span>}
       {record.memo && <span className="w-full text-sm text-[var(--dim)]">{record.memo}</span>}
     </button>
   );

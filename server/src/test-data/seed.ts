@@ -59,7 +59,7 @@ const SAMPLE_WEIGHTS: { offset: number; kg: number }[] = [
   { offset: -4, kg: 67.8 },
 ];
 
-/* ソワソワのサンプル：ブランクが続くほど度合いが上がり、翌日あたりにととのう流れ */
+/* ほてほてのサンプル：ブランクが続くほど度合いが上がり、翌日あたりにととのう流れ */
 const SAMPLE_URGES: { offset: number; time: string; level: number }[] = [
   { offset: -45, time: "22:15", level: 2 },
   { offset: -44, time: "23:05", level: 3 },

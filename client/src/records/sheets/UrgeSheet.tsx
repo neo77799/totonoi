@@ -26,15 +26,15 @@ export function UrgeSheet({
   const editing = initial.id != null;
   const isFuture = datetime > localInputValue(new Date());
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true" aria-label="ソワソワを記録">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true" aria-label="ほてほてを記録">
       <button type="button" aria-label="閉じる" className="absolute inset-0 h-full w-full" onClick={onClose} />
       <div className="sheet-up pb-safe relative w-full max-w-md rounded-t-[28px] bg-[var(--surface)] p-5 sm:rounded-[28px]">
         <div className="mb-1 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <FlameIcon size={24} />
-            {editing ? "ソワソワ記録を編集" : "今ソワソワしてる"}
+            {editing ? "ほてほて記録を編集" : "今ほてほてしてる"}
           </h2>
-          <button type="button" aria-label="ソワソワシートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>
+          <button type="button" aria-label="ほてほてシートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>
             ×
           </button>
         </div>
@@ -63,7 +63,7 @@ export function UrgeSheet({
               key={level}
               type="button"
               disabled={saving || !datetime || (isFuture && !futureOk)}
-              aria-label={`ソワソワ度 ${level}（${URGE_LABELS[level] ?? ""}）で記録`}
+              aria-label={`ほてほて度 ${level}（${URGE_LABELS[level] ?? ""}）で記録`}
               className="flex flex-col items-center gap-1 rounded-3xl bg-[var(--flame-soft)] py-3 transition active:scale-95 disabled:opacity-50"
               onClick={() => onPick(level, datetime)}
             >

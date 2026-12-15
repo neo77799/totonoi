@@ -1,3 +1,16 @@
+import { INSPIRATIONS } from "../../../server/src/record-inspiration";
+
+export { INSPIRATIONS };
+export const INSPIRATION_LABELS = {
+  video: "動画",
+  image: "画像",
+  comic: "漫画・イラスト",
+  text: "文章",
+  audio: "音声",
+  imagination: "想像",
+  other: "その他",
+} satisfies Record<(typeof INSPIRATIONS)[number], string>;
+
 export const URGE_LABELS = ["", "ほんのり", "ちょっと", "けっこう", "かなり", "MAX"];
 
 /* 「どうやって」の選択肢は「だれと」で切り替わる（そのほかは自由入力） */

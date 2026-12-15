@@ -32,10 +32,10 @@ export function calculateStats(
   const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
   const selfCount = records.filter((r) => r.partner === "self").length;
   const partnerCount = records.filter((r) => r.partner === "partner").length;
-  /* ソワソワまわりの集計 */
+  /* ほてほてまわりの集計 */
   const todayUrges = urges.filter((u) => dateKey(new Date(u.occurredAt)) === today);
   const avgUrgeLevel = avg(urges.map((u) => u.level));
-  /* ブランク日数（前回ととのいから何日目か）とソワソワ度の平均 */
+  /* ブランク日数（前回ととのいから何日目か）とほてほて度の平均 */
   const blankBuckets = [
     { label: "0〜1日", min: 0, max: 1, levels: [] as number[] },
     { label: "2〜3日", min: 2, max: 3, levels: [] as number[] },
@@ -58,7 +58,7 @@ export function calculateStats(
       : "記録なし",
     count: b.levels.length,
   }));
-  /* ソワソワから次にととのうまでの時間 */
+  /* ほてほてから次にととのうまでの時間 */
   const waitHours: number[] = [];
   let pendingUrges = 0;
   for (const u of urges) {

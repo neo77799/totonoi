@@ -137,7 +137,7 @@ export function App() {
           toast={toast}
           onClose={dismissToast}
           onDetails={(record) =>
-            openSheet("詳細を追加", formFromRecord(record), "もう記録済みです。気が向いたところだけどうぞ。閉じても記録は残ります。")
+            openSheet("詳細を追加", formFromRecord(record), "もう記録済みです。閉じても記録は残ります。")
           }
           onUndoRecord={(id) => undoStamp.mutate(id)}
           onUndoUrge={(id) => undoUrge.mutate(id)}

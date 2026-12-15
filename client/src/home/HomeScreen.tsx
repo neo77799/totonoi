@@ -65,7 +65,7 @@ export function HomeScreen({
             className="flex flex-col items-center gap-0.5 rounded-3xl bg-[var(--flame-soft)] px-2 py-3 shadow-sm transition active:scale-[0.98]"
           >
             <FlameIcon size={24} />
-            <span className="text-[15px] font-bold whitespace-nowrap text-[var(--flame-deep)]">今ソワソワしてる</span>
+            <span className="text-[15px] font-bold whitespace-nowrap text-[var(--flame-deep)]">今ほてほてしてる</span>
             <span className="text-[11px] font-bold text-[var(--dim)]">
               {stats.todayUrgeCount > 0
                 ? `今日${stats.todayUrgeCount}回・最新Lv${stats.todayUrgeLevel}`

@@ -5,7 +5,6 @@ export function StatsSummary({ stats }: { stats: Stats }) {
   return (
     <section aria-label="これまでのまとめ" className="mt-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
       <h2 className="font-bold">これまでのまとめ</h2>
-      <p className="mt-1 text-xs text-[var(--dim)]">注記がないものは全期間の集計です。</p>
       <h3 className="mt-3 mb-1 text-sm font-bold text-[var(--accent-deep)]">ととのい</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         {[
@@ -27,11 +26,11 @@ export function StatsSummary({ stats }: { stats: Stats }) {
         ))}
       </dl>
       <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-bold text-[var(--flame-deep)]">
-        <FlameIcon size={16} />ソワソワ
+        <FlameIcon size={16} />ほてほて
       </h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         {[
-          ["ソワソワ記録", `${stats.urgeTotal} 回`],
+          ["ほてほて記録", `${stats.urgeTotal} 回`],
           ["度合いの平均", stats.avgUrgeLevel == null ? "—" : stats.avgUrgeLevel.toFixed(1)],
           ["24h以内にととのった", stats.within24Rate == null ? "—" : `${Math.round(stats.within24Rate * 100)}%`],
           [
