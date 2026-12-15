@@ -1,13 +1,16 @@
 import type { Mood } from "../mascot/types";
 import { useOtomo } from "../otomo/OtomoProvider";
+import type { RecordItem } from "../records/types";
+import { AskTotomaru } from "./AskTotomaru";
 import { Guide } from "./Guide";
 import { card, secondaryButton, type Setup } from "./model";
 import { questionFor, type Choice, type Preferences, type Step } from "./surveyFlow";
 
-export function Survey({ step, setup, preferences, welcome, mood, onChoice, onBack, onClose, onReview }: {
+export function Survey({ step, setup, preferences, records, welcome, mood, onChoice, onBack, onClose, onReview }: {
   step: Step;
   setup: Setup;
   preferences: Preferences;
+  records?: readonly RecordItem[];
   welcome: string;
   mood: Mood;
   onChoice: (choice: Choice) => void;
@@ -31,6 +34,13 @@ export function Survey({ step, setup, preferences, welcome, mood, onChoice, onBa
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--dim)]">
           <p role="status">{loading ? "おともを読み込んでいます…" : "おともを読み込めませんでした。"}</p>
           {failed && <button type="button" className={secondaryButton} onClick={() => void reload()}>もう一度読み込む</button>}
+        </div>
+      )}
+      {(step === "method" || step === "inspiration") && (
+        <div className="mt-3 empty:hidden">
+          <AskTotomaru key={step} target={step} setup={setup} preferences={preferences} records={records}
+            onApply={(patch) => onChoice({ label: "この案にする", setup: patch, mood: "happy", reply: "うん、今回のプランに入れておくね。" })}
+            onLeaveBlank={() => onChoice({ label: "決めずに進む" })} />
         </div>
       )}
       <div className="mt-4 grid gap-2">

@@ -7,6 +7,7 @@ import type { Mood } from "../mascot/types";
 import { currentOtomo, otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
 import type { Mode, RecordItem } from "../records/types";
+import { AskTotomaru } from "./AskTotomaru";
 import { checkIn, visitHistory } from "./checkIn";
 import { entranceDialogue, otomoDialogue, pickDialogue, praiseDialogue, reviewScene, useDialogue, type Dialogue } from "./dialogue";
 import { Guide } from "./Guide";
@@ -211,6 +212,14 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       command === "discard" ? () => move("plans") : undefined);
   }
 
+  function applySuggestion(patch: Partial<Setup>) {
+    const updated = setupWithApplicableOtomo({ ...setup, ...patch });
+    setSetup(updated);
+    setReviewReply({ text: "うん、今回のプランに入れておくね。", mood: "happy" });
+    if (paused) onPause({ setup: updated, preferences, planId });
+    focusArea.current?.focus();
+  }
+
   function saveSession(save: SessionSave) {
     if (!pending) return;
     let completed = false;
@@ -300,7 +309,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       )}
 
       {view === "survey" && (
-        <Survey step={turn.step} setup={setup} preferences={preferences}
+        <Survey step={turn.step} setup={setup} preferences={preferences} records={records}
           welcome={turn.step === "mood" && active ? checkIn(undefined, now, active.deadline).text : turn.text}
           mood={turn.step === "mood" && active ? "normal" : turn.mood}
           onChoice={answerSurvey}
@@ -334,6 +343,10 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
               </p>
             )}
             <PlanAnswers setup={setup} preferences={preferences} onEdit={reviewStep} />
+            <div className="mt-3 empty:hidden">
+              <AskTotomaru target="review" setup={setup} preferences={preferences} records={records}
+                disabled={busy} onApply={applySuggestion} />
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={secondaryButton}
