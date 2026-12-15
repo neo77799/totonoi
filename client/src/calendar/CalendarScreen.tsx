@@ -4,7 +4,13 @@ import { WEEKDAYS } from "../records/labels";
 import type { RecordItem, UrgeItem } from "../records/types";
 import type { Hold } from "../support/model";
 import { useClock } from "../support/useSupport";
-import { calendarHoldLabel, holdsOnDay, isHoldActive } from "./holdPeriods";
+import { calendarHoldLabel, failedHoldDays, holdFailureLabel, holdsOnDay, isHoldActive } from "./holdPeriods";
+
+function HoldFailureMark({ onDay = false }: { onDay?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`${onDay ? "pointer-events-none absolute right-1 bottom-0.5" : ""} inline-grid size-3.5 place-items-center rounded-full border border-[var(--hold-line)] bg-[var(--surface)] text-[11px] leading-none font-bold text-[var(--text)]`}>×</span>
+  );
+}
 
 export function CalendarScreen({
   today, selected, monthCursor, calendarCells, byDate, urgesByDate, weightByDate, holds, offset, onToday, onMoveMonth, onSelect,
@@ -24,6 +30,7 @@ export function CalendarScreen({
 }) {
   const now = useClock(offset, holds.some((hold) => hold.status === "active"));
   const dayHolds = calendarCells.map((key) => key ? holdsOnDay(key, holds) : []);
+  const failedDays = failedHoldDays(holds);
   return (
     <section aria-label="カレンダー" className="mt-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between">
@@ -67,14 +74,15 @@ export function CalendarScreen({
           const joinsPrevious = i % 7 !== 0 && dayHolds[i - 1]?.some((period) => period.id === hold?.id);
           const joinsNext = i % 7 !== 6 && dayHolds[i + 1]?.some((period) => period.id === hold?.id);
           const holdLabel = calendarHoldLabel(periods, now);
+          const failed = failedDays.has(key);
           return (
             <button
               key={key}
               type="button"
-              aria-label={`${fmtDate(key)}${isToday ? " 今日" : ""}${count ? ` ととのい${count}回` : ""}${urgeCount ? ` ほてほて${urgeCount}回` : ""}${hasWeight ? " 体重記録あり" : ""}${holdLabel ? ` ${holdLabel}` : ""}`}
+              aria-label={`${fmtDate(key)}${isToday ? " 今日" : ""}${count ? ` ととのい${count}回` : ""}${urgeCount ? ` ほてほて${urgeCount}回` : ""}${hasWeight ? " 体重記録あり" : ""}${holdLabel ? ` ${holdLabel}` : ""}${failed ? ` ${holdFailureLabel}` : ""}`}
               aria-pressed={isSelected}
               onClick={() => onSelect(key)}
-              className={`relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-2xl pb-1 text-[15px] transition active:scale-95 ${
+              className={`relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-2xl ${failed ? "pb-3" : "pb-1"} text-[15px] transition active:scale-95 ${
                 isSelected
                   ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
                   : count > 0
@@ -109,6 +117,7 @@ export function CalendarScreen({
               {hold && <span aria-hidden="true" className={`pointer-events-none absolute bottom-0 h-[3px] ${isHoldActive(hold, now) ? "bg-[var(--hold-line)]" : "bg-[var(--hold-line-past)]"} ${
                 joinsPrevious ? "-left-0.5" : "left-1 rounded-l-full"
               } ${joinsNext ? "-right-0.5" : "right-1 rounded-r-full"}`} />}
+              {failed && <HoldFailureMark onDay />}
             </button>
           );
         })}
@@ -120,6 +129,7 @@ export function CalendarScreen({
         <li className="flex items-center gap-1"><CrayonCircle color="#4fbfa0" size={14} />体重記録</li>
         <li className="flex items-center gap-1"><CrayonCircle color="#f27d9d" size={16} />今日</li>
         {holds.length > 0 && <li className="flex items-center gap-1"><span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-[var(--hold-line)]" />おあずけ期間</li>}
+        {failedDays.size > 0 && <li className="flex items-center gap-1"><HoldFailureMark />{holdFailureLabel}</li>}
       </ul>
     </section>
   );

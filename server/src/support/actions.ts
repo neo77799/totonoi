@@ -1,17 +1,20 @@
 import { defineAction, z } from "@hatch/space-sdk";
-import { and, count, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { getOtomoLabel } from "../otomo-settings";
-import { records, supportHolds, supportPlans, supportSessions } from "../schema";
+import { supportPlans, supportSessions } from "../schema";
 import { database } from "./database";
 import { activeHold, DAY_MS, startHold } from "./holds";
+import { claimHoldOutcome, readSupportHolds } from "./outcomes";
 import { writeRecord } from "./records";
 import { dataset, id, planSetup, rank, sessionSetup } from "./types";
 
 const ok = z.object({ ok: z.boolean() });
+const outcomeKind = z.enum(["achieved", "failed"]);
 const holdOut = z.object({
   id: z.number(), startedAt: z.number(), deadline: z.number(), endedAt: z.number().nullable(),
   firstRecordAt: z.number().nullable(),
   status: z.enum(["active", "achieved", "failed", "ended"]),
+  outcome: z.object({ result: outcomeKind, at: z.number() }).nullable(),
 });
 const sessionOut = z.object({
   id: z.string(), setup: sessionSetup, state: z.enum(["running", "stopped", "saved"]),
@@ -30,27 +33,26 @@ export const supportActions = {
     async handler(ctx, { dataset }) {
       const db = database(ctx);
       const now = Date.now();
-      const holds = await db.select({
-        id: supportHolds.id, startedAt: supportHolds.startedAt, deadline: supportHolds.deadline,
-        endedAt: supportHolds.endedAt, recordCount: count(records.id),
-        firstRecordAt: sql<number | null>`min(${records.occurredAt})`,
-      }).from(supportHolds)
-        .leftJoin(records, and(eq(records.supportHoldId, supportHolds.id), eq(records.dataset, dataset)))
-        .where(eq(supportHolds.dataset, dataset))
-        .groupBy(supportHolds.id).orderBy(desc(supportHolds.id));
+      const holds = await readSupportHolds(db, dataset, now);
       const plans = await db.select().from(supportPlans).where(eq(supportPlans.dataset, dataset)).orderBy(desc(supportPlans.updatedAt));
       const sessions = await db.select().from(supportSessions).where(eq(supportSessions.dataset, dataset)).orderBy(desc(supportSessions.startedAt));
 
       return {
         serverNow: now,
-        holds: holds.map(({ recordCount, ...hold }): z.infer<typeof holdOut> => {
-          if (recordCount > 0) return { ...hold, status: "failed" };
-          if (hold.endedAt != null && hold.endedAt < hold.deadline) return { ...hold, status: "ended" };
-          return { ...hold, status: hold.deadline <= now ? "achieved" : "active" };
-        }),
+        holds,
         plans,
         sessions,
       };
+    },
+  }),
+
+  claimSupportOutcome: defineAction({
+    description: "ホームで表示するおあずけの結果を、期間と結果ごとに一度だけ取得します。",
+    request: z.object({ dataset, id: z.number().int().positive(), result: outcomeKind }),
+    response: z.object({ claimed: z.boolean() }),
+    async handler(ctx, { dataset, id, result }) {
+      const claimed = await database(ctx).transaction((tx) => claimHoldOutcome(tx, dataset, id, result, Date.now()));
+      return { claimed };
     },
   }),
 

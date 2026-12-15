@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { CounselingScreen } from "../counseling/CounselingScreen";
 import type { Mood } from "../mascot/types";
 import { currentOtomo, otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
@@ -22,10 +23,10 @@ import { SupportHistory } from "./SupportHistory";
 import type { ConfirmHoldImpact } from "./useHoldConfirmation";
 import { useClock } from "./useSupport";
 
-type View = "home" | "hold" | "plans" | "survey" | "review" | "session";
+type View = "home" | "hold" | "plans" | "survey" | "review" | "session" | "counseling";
 type Turn = { step: Step; text: string; mood: Mood };
 
-export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPause, openHold, invalidate, confirm, onHoldStarted }: {
+export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPause, openHold, invalidate, confirm, onHoldStarted, onOpenRest }: {
   mode: Mode;
   data: SupportData;
   records?: readonly RecordItem[];
@@ -36,6 +37,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   invalidate: () => Promise<void>;
   confirm: ConfirmHoldImpact;
   onHoldStarted: () => void;
+  onOpenRest: () => void;
 }) {
   const { items: otomoItems } = useOtomo();
   const pending = data.sessions.find((session) => session.state !== "saved");
@@ -57,31 +59,13 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   const [planName, setPlanName] = useState("");
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [achieved, setAchieved] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<Dialogue>();
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const focusArea = useRef<HTMLDivElement>(null);
-  const latestHold = data.holds[0];
   const holdCountdown = active ? remaining(active.deadline - now) : "";
   const holdGuidance = useDialogue("holdActive", { remaining: holdCountdown });
-  const achievement = useDialogue("holdAchieved");
-  const [seenAchievement, setSeenAchievement] = useState(() => {
-    try { return Number(localStorage.getItem("totonoi-seen-hold-" + mode)); }
-    catch { return 0; }
-  });
-
-  useEffect(() => {
-    if (active || !latestHold || latestHold.deadline > now || latestHold.status === "failed" ||
-        latestHold.status === "ended" || latestHold.id === seenAchievement || pending ||
-        (view !== "home" && view !== "hold")) return;
-    setSeenAchievement(latestHold.id);
-    try { localStorage.setItem("totonoi-seen-hold-" + mode, String(latestHold.id)); }
-    catch { /* Keep the dismissal for as long as this screen stays open. */ }
-    setAchieved(true);
-    setView("plans");
-  }, [active, latestHold, mode, now, pending, seenAchievement, view]);
 
   useEffect(() => {
     if (view !== "home") focusArea.current?.focus();
@@ -250,22 +234,23 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       {view === "home" && (
         <>
           {notice?.text && <Guide mood={notice.mood}>{notice.text}</Guide>}
-          <SupportEntrance greeting={entrance} onHold={() => move("hold")} onSupport={openSupport}
+          <SupportEntrance greeting={entrance} onHold={() => move("hold")} onSupport={openSupport} onCounseling={() => move("counseling")}
             holdStatus={active ? `進行中 · あと${remaining(active.deadline - now)}` : "休む期間を決める"}
             supportStatus={pending?.state === "running" ? "計測に戻る" : pending ? "保存前の計測に戻る"
-              : pausedSurvey ? "相談の続きに戻る" : "プランを考えてはじめる"} />
+              : pausedSurvey ? "プランづくりの続きに戻る" : "プランを考えて計測"} />
           <SupportHistory data={data} now={now} />
         </>
+      )}
+
+      {view === "counseling" && (
+        <CounselingScreen mode={mode} onClose={() => move("home")} onOpenRest={onOpenRest} onSupport={openSupport} />
       )}
 
       {view === "hold" && (
         <>
           <button type="button" className={secondaryButton} onClick={() => move("home")}>おたのしみに戻る</button>
           <HoldPanel active={active} now={now} busy={busy} running={pending?.state === "running"}
-            onStart={(period) => { void run(() => api.startSupportHold({ dataset: mode, ...period }), () => {
-              setAchieved(false);
-              onHoldStarted();
-            }); }}
+            onStart={(period) => { void run(() => api.startSupportHold({ dataset: mode, ...period }), onHoldStarted); }}
             onSupport={openSupport} />
         </>
       )}
@@ -275,9 +260,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
           <button type="button" className={secondaryButton} onClick={() => move("home")}>おたのしみに戻る</button>
           <section className={card}>
             <h2 className="mb-3 text-lg font-bold">ととのいサポート</h2>
-            <Guide mood={achieved ? achievement?.mood : undefined}>{achieved
-              ? achievement?.text ?? "おあずけを達成したよ。ひと息ついて、どんなプランでいく？"
-              : "新しいプランを考える？ いつものプランでもいいよ。"}</Guide>
+            <Guide>新しいプランを考える？ いつものプランでもいいよ。</Guide>
             <button type="button" className={"mt-4 w-full " + primaryButton} onClick={() => edit(emptySetup)}>
               ととまるとプランを作る
             </button>

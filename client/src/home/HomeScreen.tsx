@@ -1,4 +1,6 @@
 import { FlameIcon, ScaleIcon } from "../components/markers";
+import { HoldOutcomeCard } from "./HoldOutcomeCard";
+import type { HoldOutcome } from "./useHoldOutcome";
 import { Totomaru } from "../mascot/Totomaru";
 import type { Mood } from "../mascot/types";
 import { dateKey, fmtShortDate } from "../records/dates";
@@ -7,11 +9,35 @@ import { TimelineList } from "../records/TimelineList";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 import type { Stats } from "../stats/calculateStats";
 import { HoldStatus } from "../support/HoldPanel";
+import { RestEntry } from "../support/rest/RestEntry";
 import type { Hold } from "../support/model";
+import { useClock } from "../support/useSupport";
+
+function StampControl({ hold, offset, stamping, stampedToday, onStamp }: {
+  hold?: Hold;
+  offset: number;
+  stamping: boolean;
+  stampedToday: boolean;
+  onStamp: () => void;
+}) {
+  const now = useClock(offset, hold != null);
+  const active = hold && hold.deadline > now;
+  return (
+    <>
+      {active && <p id="stamp-hold-hint" className="mt-2 mb-1 text-center text-xs font-medium text-[var(--dim)]">
+        ここで記録すると、おあずけは終了して「失敗」になります。
+      </p>}
+      <button type="button" aria-describedby={active ? "stamp-hold-hint" : undefined} disabled={stamping} onClick={onStamp}
+        className="w-full rounded-full bg-[var(--accent)] py-4 text-xl font-bold text-[var(--on-accent)] shadow-md transition active:scale-[0.98] disabled:opacity-60">
+        {stamping ? "記録中…" : stampedToday ? "＋ もう1回ととのった" : "いまととのった"}
+      </button>
+    </>
+  );
+}
 
 export function HomeScreen({
   today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping, hold, timeOffset,
-  onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, editRecord, editUrge,
+  outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest, editRecord, editUrge,
 }: {
   today: string;
   records: RecordItem[];
@@ -23,12 +49,15 @@ export function HomeScreen({
   message: string;
   stamping: boolean;
   hold?: Hold;
+  outcome?: HoldOutcome;
+  onDismissOutcome: () => void;
   timeOffset: number;
   onNextMessage: () => void;
   onStamp: () => void;
   onAddUrge: () => void;
   onAddWeight: () => void;
   onOpenHold: () => void;
+  onOpenRest: () => void;
   editRecord: (record: RecordItem) => void;
   editUrge: (urge: UrgeItem) => void;
 }) {
@@ -55,15 +84,10 @@ export function HomeScreen({
           </button>
         </div>
 
+        {outcome && <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />}
         {hold && <HoldStatus hold={hold} offset={timeOffset} onOpen={onOpenHold} />}
-        <button
-          type="button"
-          disabled={stamping}
-          onClick={onStamp}
-          className="w-full rounded-full bg-[var(--accent)] py-4 text-xl font-bold text-[var(--on-accent)] shadow-md transition active:scale-[0.98] disabled:opacity-60"
-        >
-          {stamping ? "記録中…" : stats.todayCount > 0 ? "＋ もう1回ととのった" : "いまととのった"}
-        </button>
+        {hold && <RestEntry hold={hold} offset={timeOffset} onOpen={onOpenRest} />}
+        <StampControl hold={hold} offset={timeOffset} stamping={stamping} stampedToday={stats.todayCount > 0} onStamp={onStamp} />
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"

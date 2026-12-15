@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { CalendarScreen } from "./calendar/CalendarScreen";
-import { calendarHoldLabel, holdsOnDay } from "./calendar/holdPeriods";
+import { calendarHoldLabel, failedHoldDays, holdFailureLabel, holdsOnDay } from "./calendar/holdPeriods";
 import { useCalendar } from "./calendar/useCalendar";
 import { AppHeader } from "./components/AppHeader";
 import { BottomTabs, type Tab } from "./components/BottomTabs";
 import { RecordsStatus } from "./components/RecordsStatus";
 import { ToastNotice } from "./components/ToastNotice";
 import { useToast } from "./components/useToast";
+import { useCounseling } from "./counseling/useCounseling";
 import { HomeScreen } from "./home/HomeScreen";
+import { useHoldOutcome } from "./home/useHoldOutcome";
 import { useTotomaru } from "./mascot/useTotomaru";
 import { OtomoProvider } from "./otomo/OtomoProvider";
 import { dateKey, localInputValue, tokyoParts } from "./records/dates";
@@ -25,7 +27,8 @@ import { PrivacyOverlay } from "./settings/PrivacyOverlay";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { usePrivacy } from "./settings/usePrivacy";
 import { GraphScreen } from "./stats/GraphScreen";
-import { useChartData } from "./stats/useChartData";
+import { RestEntry } from "./support/rest/RestEntry";
+import { RestSheet } from "./support/rest/RestSheet";
 import { SupportScreen } from "./support/SupportScreen";
 import type { PausedSurvey } from "./support/surveyFlow";
 import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirmation";
@@ -35,12 +38,15 @@ export function App() {
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
   const [tab, setTab] = useState<Tab>("home");
   const [openHold, setOpenHold] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
   const support = useSupport(effectiveMode, mode !== null);
+  const counseling = useCounseling(effectiveMode, tab === "graph" && mode !== null);
   const holds = support.data?.holds ?? [];
+  const activeHold = holds.find((hold) => hold.status === "active");
   const timeOffset = support.data?.offset ?? 0;
   const { confirm, message: holdMessage, answer, dismiss } = useHoldConfirmation();
 
@@ -48,11 +54,14 @@ export function App() {
     if (hidden) dismiss();
   }, [hidden, dismiss]);
 
+  useEffect(() => {
+    if (hidden || holdMessage) setRestOpen(false);
+  }, [hidden, holdMessage]);
+
   const today = dateKey(new Date());
   const { monthCursor, selected, setSelected, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday } = useCalendar(today);
   const { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats } =
     useRecordData(query.data, today);
-  const chartData = useChartData(records, urges, weights, today);
   const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights);
   const {
     sheet, urgeSheet, weightSheetOpen, sheetError, urgeError, weightError,
@@ -74,6 +83,7 @@ export function App() {
     dismiss();
     clearReaction();
     setPausedSurvey(undefined);
+    setRestOpen(false);
     setMode(m);
     setSelected(today);
     closeDay();
@@ -97,11 +107,15 @@ export function App() {
   };
 
   const ready = query.data && mode !== null;
+  const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data,
+    tab === "home" && !!ready && !hidden && !restOpen && !holdMessage && !settingsOpen &&
+    !dayOpen && !sheet && !urgeSheet && !weightSheetOpen);
+  const recordUrgeNow = () => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false });
 
   return (
     <OtomoProvider mode={effectiveMode}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <div inert={hidden || holdMessage != null}>
+      <div inert={hidden || holdMessage != null || restOpen}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -117,6 +131,9 @@ export function App() {
           <AppHeader mode={effectiveMode} onHide={() => setHidden(true)} onSettings={() => setSettingsOpen(true)} />
           <RecordsStatus loading={query.isPending || mode === null} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
+          {tab === "home" && !ready && activeHold && (
+            <RestEntry hold={activeHold} offset={timeOffset} onOpen={() => setRestOpen(true)} />
+          )}
           {tab === "home" && ready && (
             <HomeScreen
               today={today}
@@ -128,12 +145,15 @@ export function App() {
               mood={mood}
               message={message}
               stamping={stamp.isPending}
-              hold={holds.find((hold) => hold.status === "active")}
+              hold={activeHold}
               timeOffset={timeOffset}
+              outcome={outcome}
+              onDismissOutcome={dismissOutcome}
               onOpenHold={openHoldDetails}
+              onOpenRest={() => setRestOpen(true)}
               onNextMessage={nextMessage}
               onStamp={() => stamp.mutate(crypto.randomUUID())}
-              onAddUrge={() => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false })}
+              onAddUrge={recordUrgeNow}
               onAddWeight={openWeightSheet}
               editRecord={editRecord}
               editUrge={editUrge}
@@ -143,7 +163,7 @@ export function App() {
           {tab === "support" && mode !== null && (
             support.data ? (
               <SupportScreen key={effectiveMode} mode={effectiveMode} data={support.data} offset={support.data.offset}
-                openHold={openHold}
+                openHold={openHold} onOpenRest={() => setRestOpen(true)}
                 records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -168,7 +188,12 @@ export function App() {
             />
           )}
 
-          {tab === "graph" && ready && <GraphScreen stats={stats} {...chartData} />}
+          {tab === "graph" && ready && (
+            <GraphScreen records={records} urges={urges} weights={weights} today={today}
+              support={support.data} counseling={counseling.data} serverNow={Date.now() + timeOffset}
+              onRetrySupport={support.isError ? () => void support.refetch() : undefined}
+              onRetryCounseling={counseling.isError ? () => void counseling.refetch() : undefined} />
+          )}
         </main>
 
         <BottomTabs tab={tab} onChange={(next) => { setOpenHold(false); setTab(next); }} />
@@ -207,7 +232,8 @@ export function App() {
             records={byDate.get(selected) ?? []}
             urges={urgesByDate.get(selected) ?? []}
             weight={weightByDate.get(selected)}
-            holdLabel={calendarHoldLabel(holdsOnDay(selected, holds), Date.now() + timeOffset)}
+            holdLabel={[calendarHoldLabel(holdsOnDay(selected, holds), Date.now() + timeOffset),
+              failedHoldDays(holds).has(selected) && holdFailureLabel].filter(Boolean).join(" ・ ")}
             initialForm={blankForm(`${selected}T${selected === today ? tokyoParts(new Date()).time : "23:00"}`)}
             saving={save.isPending}
             error={sheetError}
@@ -267,6 +293,10 @@ export function App() {
           />
         )}
       </div>
+      {restOpen && !hidden && !holdMessage && (
+        <RestSheet onClose={() => setRestOpen(false)} onHide={() => setHidden(true)}
+          onRecord={mode == null ? undefined : () => { setRestOpen(false); recordUrgeNow(); }} />
+      )}
       {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
       {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>

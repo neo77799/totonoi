@@ -1,4 +1,4 @@
-import { toOccurredAt } from "../records/dates";
+import { dateKey, toOccurredAt } from "../records/dates";
 import { visibleHoldEnd, type Hold } from "../support/model";
 
 const DAY = 86_400_000;
@@ -17,6 +17,18 @@ export function holdsOnDay(key: string, holds: readonly Hold[]) {
 export function isHoldActive(hold: Hold, now: number) {
   return hold.status === "active" && hold.deadline > now;
 }
+
+export function failedHoldDays(holds: readonly Hold[]) {
+  const dates = new Set<string>();
+  for (const hold of holds) {
+    if (hold.status === "failed" && hold.firstRecordAt != null) {
+      dates.add(dateKey(new Date(hold.firstRecordAt)));
+    }
+  }
+  return dates;
+}
+
+export const holdFailureLabel = "おあずけ終了（失敗）";
 
 export function calendarHoldLabel(holds: readonly Hold[], now: number) {
   if (holds.some((hold) => isHoldActive(hold, now))) return "おあずけ期間（進行中）";

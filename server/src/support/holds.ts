@@ -25,7 +25,7 @@ export async function startHold(db: SupportDatabase, dataset: Dataset, deadline:
     eq(supportHolds.dataset, dataset), isNull(supportHolds.endedAt), lte(supportHolds.deadline, now),
   ));
   if (await activeHold(db, dataset, now)) throw new Error("おあずけ期間が進行中です。");
-  await db.insert(supportHolds).values({ dataset, startedAt: now, deadline });
+  await db.insert(supportHolds).values({ dataset, startedAt: now, deadline, outcomeEnabled: true });
 }
 
 async function findHold(db: SupportDatabase, dataset: Dataset, at: number) {
@@ -86,13 +86,31 @@ export function verifyImpact(impact: RecordImpact, token?: string, home = false)
 }
 
 export async function recordEndsHold(db: SupportDatabase, impact: RecordImpact, record: Record, now: number, home: boolean) {
-  if (!impact.hold || impact.hold.endedAt != null) return;
-  const early = impact.hold.deadline > now;
+  const hold = impact.hold;
+  if (!hold) return;
+  const early = hold.deadline > now;
+  if (hold.endedAt != null) {
+    if (!early && hold.outcomeEnabled && !hold.achievementNoticeSeen) {
+      await db.update(supportHolds).set({ achievementNoticeSeen: true }).where(eq(supportHolds.id, hold.id));
+    }
+    return;
+  }
   await db.update(supportHolds).set({
-    endedAt: early ? record.occurredAt.getTime() : impact.hold.deadline,
+    endedAt: early ? record.occurredAt.getTime() : hold.deadline,
+    failureNoticeRecordId: early && hold.outcomeEnabled ? record.id : null,
+    achievementNoticeSeen: early ? hold.achievementNoticeSeen : true,
     undoRecordId: early && home ? record.id : null,
     undoUntil: early && home ? now + UNDO_MS : null,
-  }).where(eq(supportHolds.id, impact.hold.id));
+  }).where(eq(supportHolds.id, hold.id));
+}
+
+export async function cancelFailureNotice(db: SupportDatabase, record: Record) {
+  if (record.supportHoldId == null) return;
+  await db.update(supportHolds).set({ failureNoticeRecordId: null }).where(and(
+    eq(supportHolds.dataset, record.dataset),
+    eq(supportHolds.id, record.supportHoldId),
+    eq(supportHolds.failureNoticeRecordId, record.id),
+  ));
 }
 
 export async function undoHoldRecord(db: SupportDatabase, record: Record, now: number) {

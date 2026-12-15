@@ -1,5 +1,6 @@
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { and, asc, eq } from "drizzle-orm";
+import { counselingActions } from "./counseling/actions";
 import { INSPIRATIONS } from "./record-inspiration";
 import { otomoActions } from "./otomo-settings";
 import * as schema from "./schema";
@@ -75,6 +76,7 @@ const urgeToOut = (u: UrgeRow): z.infer<typeof urgeOut> => ({
 });
 
 export const Actions = {
+  ...counselingActions,
   ...supportActions,
   ...otomoActions,
 
@@ -160,6 +162,7 @@ export const Actions = {
     async handler(ctx) {
       const db = ctx.db<typeof schema>();
       await db.transaction(async (tx) => {
+        await tx.delete(schema.counselingEntries).where(eq(schema.counselingEntries.dataset, "test"));
         await tx.delete(schema.supportSessions).where(eq(schema.supportSessions.dataset, "test"));
         await tx.delete(schema.supportPlans).where(eq(schema.supportPlans.dataset, "test"));
         await tx.delete(schema.records).where(eq(schema.records.dataset, "test"));

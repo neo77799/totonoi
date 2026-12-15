@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { records, supportSessions } from "../schema";
 import { getOtomoLabel } from "../otomo-settings";
 import type { SupportDatabase } from "./database";
-import { findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
+import { cancelFailureNotice, findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
 import type { Dataset } from "./types";
 
 type Record = typeof records.$inferSelect;
@@ -60,11 +60,13 @@ export async function writeRecord(
     ? await db.update(records).set(values).where(and(eq(records.dataset, args.dataset), eq(records.id, before.id))).returning()
     : await db.insert(records).values({ ...values, dataset: args.dataset, requestKey: args.requestKey }).returning();
   if (!record) throw new Error("記録の保存に失敗しました");
+  if (before && before.supportHoldId !== record.supportHoldId) await cancelFailureNotice(db, before);
   await recordEndsHold(db, impact, record, now, !!args.home);
   return { record, endedHold: !!impact.hold && impact.hold.endedAt == null && impact.hold.deadline > now, created: !before };
 }
 
 export async function removeRecord(db: SupportDatabase, record: Record) {
+  await cancelFailureNotice(db, record);
   // Keep the measurement if its linked calendar entry is removed.
   await db.update(supportSessions).set({ recordId: null })
     .where(and(eq(supportSessions.dataset, record.dataset), eq(supportSessions.recordId, record.id)));

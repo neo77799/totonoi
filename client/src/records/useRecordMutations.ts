@@ -1,5 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { counselingQueryKey } from "../counseling/useCounseling";
 import type { Reaction, ReactionDetail } from "../mascot/types";
 import { localInputValue, toOccurredAt } from "./dates";
 import type { FormState, Mode, RecordItem, UrgeItem } from "./types";
@@ -28,6 +29,7 @@ export function useRecordMutations({
   setWeightError: (error: string) => void;
   confirmHold: ConfirmHoldImpact;
 }) {
+  const queryClient = useQueryClient();
   const saveUrge = useMutation({
     mutationFn: async (args: { level: number; datetime: string; id: number | null }) => {
       const occurredAt = toOccurredAt(args.datetime);
@@ -76,7 +78,8 @@ export function useRecordMutations({
     onSuccess: ({ record, endedHold }) => {
       const location = effectiveMode === "test" ? "検証データに記録しました" : "本番データに記録しました";
       showToast(endedHold ? location + "。おあずけは失敗として残しました。" : location, record);
-      showReaction("happy", endedHold ? { dialogue: pickDialogue("holdFailed") } : undefined);
+      if (endedHold) clearReaction();
+      else showReaction("happy");
     },
     onError: () => showToast("記録に失敗しました。もう一度お試しください。"),
     onSettled: invalidate,
@@ -181,9 +184,10 @@ export function useRecordMutations({
 
   const resetTest = useMutation({
     mutationFn: () => api.resetTestData({}),
-    onSuccess: () => {
+    onSuccess: async () => {
       closeSettings();
       showToast("検証データをサンプルに戻しました");
+      await queryClient.invalidateQueries({ queryKey: counselingQueryKey("test") });
     },
     onError: () => showToast("初期化に失敗しました。"),
     onSettled: invalidate,

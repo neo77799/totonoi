@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { INSPIRATIONS } from "./record-inspiration";
 import type { OtomoItem } from "./otomo";
 import type { PlanSetup, SessionSetup } from "./support/types";
@@ -12,6 +12,10 @@ export const supportHolds = sqliteTable("support_holds", {
   endedAt: integer("ended_at"),
   undoRecordId: integer("undo_record_id"),
   undoUntil: integer("undo_until"),
+  outcomeEnabled: integer("outcome_enabled", { mode: "boolean" }).notNull().default(false),
+  failureNoticeRecordId: integer("failure_notice_record_id"),
+  failureNoticeSeen: integer("failure_notice_seen", { mode: "boolean" }).notNull().default(false),
+  achievementNoticeSeen: integer("achievement_notice_seen", { mode: "boolean" }).notNull().default(false),
 }, (t) => [
   uniqueIndex("support_one_open_hold").on(t.dataset).where(sql`${t.endedAt} IS NULL`),
   index("support_hold_history").on(t.dataset, t.startedAt),
@@ -70,6 +74,20 @@ export const otomoSettings = sqliteTable("otomo_settings", {
   revision: integer("revision").notNull(),
   items: text("items", { mode: "json" }).$type<OtomoItem[]>().notNull(),
 });
+
+export const counselingEntries = sqliteTable("counseling_entries", {
+  id: text("id").notNull(),
+  dataset: text("dataset", { enum: ["prod", "test"] }).notNull(),
+  recordedAt: integer("recorded_at").notNull(),
+  mood: integer("mood"),
+  sleep: integer("sleep"),
+  fatigue: integer("fatigue"),
+  condition: integer("condition"),
+  urge: integer("urge"),
+}, (t) => [
+  primaryKey({ columns: [t.dataset, t.id] }),
+  index("counseling_history").on(t.dataset, t.recordedAt),
+]);
 
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
