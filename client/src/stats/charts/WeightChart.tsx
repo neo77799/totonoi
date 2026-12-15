@@ -17,7 +17,7 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={weightChart} margin={{ top: 8, right: 12, bottom: 0, left: -14 }}>
+              <LineChart data={weightChart} margin={{ top: 24, right: 24, bottom: 0, left: -14 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                 <YAxis

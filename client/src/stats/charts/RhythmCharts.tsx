@@ -14,7 +14,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
         </p>
         <div className="h-44">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthChart} margin={{ top: 8, right: 8, bottom: 0, left: -22 }}>
+            <BarChart data={monthChart} margin={{ top: 24, right: 8, bottom: 0, left: -22 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
               <YAxis allowDecimals={false} domain={[0, "dataMax"]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
@@ -50,7 +50,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={gaps.slice(-12)} margin={{ top: 8, right: 8, bottom: 0, left: -22 }}>
+              <BarChart data={gaps.slice(-12)} margin={{ top: 24, right: 8, bottom: 0, left: -22 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                 <YAxis allowDecimals={false} domain={[0, "dataMax"]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />

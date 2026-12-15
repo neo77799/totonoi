@@ -21,7 +21,7 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={urgeChart} margin={{ top: 8, right: 12, bottom: 0, left: -26 }}>
+              <LineChart data={urgeChart} margin={{ top: 24, right: 12, bottom: 0, left: -26 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                 <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
@@ -44,7 +44,7 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.blankVsUrge} margin={{ top: 8, right: 8, bottom: 0, left: -26 }}>
+              <BarChart data={stats.blankVsUrge} margin={{ top: 24, right: 8, bottom: 0, left: -26 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
                 <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
@@ -76,7 +76,7 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
         ) : (
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.waitBuckets} margin={{ top: 8, right: 8, bottom: 0, left: -22 }}>
+              <BarChart data={stats.waitBuckets} margin={{ top: 24, right: 8, bottom: 0, left: -22 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval={0} />
                 <YAxis allowDecimals={false} domain={[0, "dataMax"]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />

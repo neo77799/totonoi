@@ -58,7 +58,6 @@ export function HomeScreen({
         >
           {stamping ? "記録中…" : stats.todayCount > 0 ? "＋ もう1回ととのった" : "いまととのった"}
         </button>
-        <p className="mt-2 text-center text-sm text-[var(--dim)]">1タップで記録できます。詳細はあとから任意で。</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"
