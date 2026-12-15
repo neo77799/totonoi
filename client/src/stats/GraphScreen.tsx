@@ -16,10 +16,10 @@ import { useChartData } from "./useChartData";
 type Source = { records: RecordItem[]; urges: UrgeItem[]; weights: WeightItem[]; today: string };
 
 const categories = {
+  rhythm: "体重・これまでのまとめ",
   review: "ととのいの振り返り",
   support: "おあずけと計測",
   counseling: "今日のようす",
-  rhythm: "回数・ほてほて・体重",
 };
 type Category = keyof typeof categories;
 const ranges = [7, 30, 90, "all"] as const;
@@ -31,7 +31,7 @@ export function GraphScreen({ records, urges, weights, today, support, counselin
   onRetrySupport?: () => void;
   onRetryCounseling?: () => void;
 }) {
-  const [category, setCategory] = useState<Category>("review");
+  const [category, setCategory] = useState<Category>("rhythm");
   const [days, setDays] = useState<RangeDays>(30);
   const range = graphRange(today, days);
   const current = records.filter((record) => inRange(Date.parse(record.occurredAt), range));
@@ -101,11 +101,11 @@ function RhythmReview({ records, urges, weights, today }: Source) {
   const { monthChart, urgeChart, weightChart } = useChartData(records, urges, weights, today);
   return (
     <>
+      <div className="mt-4"><WeightChart weightChart={weightChart} /></div>
       <StatsSummary stats={stats} />
-      <section aria-label="回数・ほてほて・体重のグラフ" className="mt-4 space-y-4">
+      <section aria-label="回数・ほてほてのグラフ" className="mt-4 space-y-4">
         <RhythmCharts monthChart={monthChart} gaps={stats.gaps} />
         <UrgeCharts urgeChart={urgeChart} stats={stats} />
-        <WeightChart weightChart={weightChart} />
       </section>
     </>
   );

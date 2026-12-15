@@ -30,7 +30,8 @@ export function RankTimeline({ title, points, total, range, color, labels }: {
 }) {
   const [chosen, setChosen] = useState<GraphPoint["id"]>();
   const ordered = [...points].sort((a, b) => a.time - b.time);
-  const activeIndex = Math.max(0, ordered.findIndex((point) => point.id === (chosen ?? ordered.at(-1)?.id)));
+  const chosenIndex = ordered.findIndex((point) => point.id === chosen);
+  const activeIndex = chosenIndex === -1 ? ordered.length - 1 : chosenIndex;
   const active = ordered[activeIndex];
   const earliest = ordered[0];
   const start = Number.isFinite(range.start) || !earliest
@@ -46,11 +47,11 @@ export function RankTimeline({ title, points, total, range, color, labels }: {
         <>
           <ChartViewport>
             {(width) => (
-              <ScatterChart margin={chartMargin} aria-label={`${title}の推移`}>
+              <ScatterChart margin={chartMargin} aria-label={title}>
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
                 <XAxis type="number" dataKey="time" domain={[start, range.end]} ticks={timeTicks(start, range.end, width)}
-                  tickFormatter={dateTick} tick={axisTick} minTickGap={7} />
-                <YAxis type="number" dataKey="value" domain={[0.65, 5.35]} ticks={ranks} width={23} tick={axisTick} />
+                  allowDataOverflow tickFormatter={dateTick} tick={axisTick} minTickGap={7} />
+                <YAxis type="number" dataKey="value" domain={[0.65, 5.35]} allowDataOverflow ticks={ranks} width={23} tick={axisTick} />
                 <Scatter data={ordered} isAnimationActive={false}
                   shape={({ cx, cy, payload }: DotProps) => {
                     if (cx == null || cy == null || !payload) return <g />;
