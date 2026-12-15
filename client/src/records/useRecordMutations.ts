@@ -1,13 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Reaction, ReactionDetail } from "../mascot/types";
-import { toOccurredAt } from "./dates";
+import { localInputValue, toOccurredAt } from "./dates";
 import type { FormState, Mode, RecordItem, UrgeItem } from "./types";
+import type { ConfirmHoldImpact } from "../support/useHoldConfirmation";
 
 export function useRecordMutations({
   effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
   closeDay, closeRecord, closeUrge, closeWeight, closeSettings,
-  setSheetError, setUrgeError, setWeightError,
+  setSheetError, setUrgeError, setWeightError, confirmHold,
 }: {
   effectiveMode: Mode;
   today: string;
@@ -23,6 +24,7 @@ export function useRecordMutations({
   setSheetError: (error: string) => void;
   setUrgeError: (error: string) => void;
   setWeightError: (error: string) => void;
+  confirmHold: ConfirmHoldImpact;
 }) {
   const saveUrge = useMutation({
     mutationFn: async (args: { level: number; datetime: string; id: number | null }) => {
@@ -67,9 +69,11 @@ export function useRecordMutations({
 
   /* 打刻は1タップで確定。詳細はトーストから任意で追加できる */
   const stamp = useMutation({
-    mutationFn: () => api.addRecord({ dataset: effectiveMode, occurredAt: new Date().toISOString(), partner: "self" }),
-    onSuccess: ({ record }) => {
-      showToast(effectiveMode === "test" ? "検証データに記録しました" : "本番データに記録しました", record);
+    mutationFn: (requestKey: string) => api.stampRecord({ dataset: effectiveMode, requestKey }),
+    retry: 1,
+    onSuccess: ({ record, endedHold }) => {
+      const location = effectiveMode === "test" ? "検証データに記録しました" : "本番データに記録しました";
+      showToast(endedHold ? location + "。おあずけは失敗として残しました。" : location, record);
       showReaction("happy");
     },
     onError: () => showToast("記録に失敗しました。もう一度お試しください。"),
@@ -77,15 +81,22 @@ export function useRecordMutations({
   });
 
   const undoStamp = useMutation({
-    mutationFn: (id: number) => api.deleteRecord({ id, dataset: effectiveMode }),
+    mutationFn: (id: number) => api.undoStamp({ id, dataset: effectiveMode }),
     ...undoOptions,
+    onError: (error) => showToast(error.message || "取り消しに失敗しました。"),
   });
 
   const save = useMutation({
     mutationFn: async (f: FormState) => {
+      const originalTime = f.originalOccurredAt;
+      const occurredAt = originalTime && f.datetime === localInputValue(new Date(originalTime))
+        ? originalTime : toOccurredAt(f.datetime);
+      const approval = await confirmHold({ dataset: effectiveMode, occurredAt, id: f.id ?? undefined });
+      if (approval == null) return null;
       const payload = {
         dataset: effectiveMode,
-        occurredAt: toOccurredAt(f.datetime),
+        occurredAt,
+        holdToken: approval.token,
         method: f.method.trim() || null,
         inspiration: f.inspiration,
         partner: f.partner,
@@ -95,25 +106,33 @@ export function useRecordMutations({
         weightKg: f.weight.trim() ? Number(f.weight) : null,
         weightDate: f.datetime.slice(0, 10),
       };
-      return f.id != null ? await api.updateRecord({ id: f.id, ...payload }) : await api.addRecord(payload);
+      return f.id != null
+        ? await api.updateRecord({ id: f.id, ...payload })
+        : await api.addRecord({ ...payload, requestKey: crypto.randomUUID() });
     },
-    onSuccess: (_data, f) => {
+    onSuccess: (data, f) => {
+      if (!data) return;
       closeRecord();
       closeDay();
       showToast(effectiveMode === "test" ? "検証データに保存しました" : "本番データに保存しました");
       if (f.id == null) showReaction("happy");
     },
-    onError: () => setSheetError("保存に失敗しました。入力を確認してもう一度どうぞ。"),
+    onError: (error) => setSheetError(error.message || "保存に失敗しました。入力を確認してもう一度どうぞ。"),
     onSettled: invalidate,
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => api.deleteRecord({ id, dataset: effectiveMode }),
-    onSuccess: () => {
+    mutationFn: async (id: number) => {
+      const approval = await confirmHold({ id, dataset: effectiveMode, occurredAt: null });
+      if (approval == null) return null;
+      return api.deleteRecord({ id, dataset: effectiveMode, holdToken: approval.token });
+    },
+    onSuccess: (data) => {
+      if (!data) return;
       closeRecord();
       showToast("記録を消しました");
     },
-    onError: () => setSheetError("削除に失敗しました。"),
+    onError: (error) => setSheetError(error.message || "削除に失敗しました。"),
     onSettled: invalidate,
   });
 

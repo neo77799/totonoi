@@ -17,6 +17,7 @@ export function useRecordSheets(weightByDate: Map<string, number>) {
   const formFromRecord = (r: RecordItem): FormState => ({
     id: r.id,
     datetime: localInputValue(new Date(r.occurredAt)),
+    originalOccurredAt: r.occurredAt,
     method: r.method ?? "",
     inspiration: r.inspiration ?? null,
     partner: r.partner ?? "self",

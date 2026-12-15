@@ -9,6 +9,7 @@ export type WeightItem = Data["weights"][number];
 export type FormState = {
   id: number | null;
   datetime: string;
+  originalOccurredAt?: string;
   method: string;
   inspiration: RecordItem["inspiration"];
   partner: RecordItem["partner"];

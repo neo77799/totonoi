@@ -22,7 +22,12 @@ export function useRecordsQuery() {
       setMode(query.data.counts.prod > 0 ? "prod" : "test");
     }
   }, [mode, query.data]);
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["all"] });
+  const invalidate = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["all"] }),
+      queryClient.invalidateQueries({ queryKey: ["support"] }),
+    ]);
+  };
 
   const seededRef = useRef(false);
   useEffect(() => {

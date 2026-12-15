@@ -1,17 +1,16 @@
-import type { Ctx } from "@hatch/space-sdk";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./schema";
+import type { SupportDatabase } from "./support/database";
 
 type Dataset = typeof schema.weights.$inferSelect.dataset;
 
 export async function saveWeight(
-  ctx: Ctx,
+  db: SupportDatabase,
   dataset: Dataset,
   date: string | undefined,
   kg: number | null | undefined,
 ) {
   if (!date || kg == null) return;
-  const db = ctx.db<typeof schema>();
   const existing = await db
     .select()
     .from(schema.weights)

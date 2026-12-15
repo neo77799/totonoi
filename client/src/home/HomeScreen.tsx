@@ -6,9 +6,11 @@ import { buildTimeline } from "../records/timeline";
 import { TimelineList } from "../records/TimelineList";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 import type { Stats } from "../stats/calculateStats";
+import { HoldStatus } from "../support/HoldPanel";
+import type { Hold } from "../support/model";
 
 export function HomeScreen({
-  today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping,
+  today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping, hold, timeOffset,
   onNextMessage, onStamp, onAddUrge, onAddWeight, editRecord, editUrge,
 }: {
   today: string;
@@ -20,6 +22,8 @@ export function HomeScreen({
   mood: Mood;
   message: string;
   stamping: boolean;
+  hold?: Hold;
+  timeOffset: number;
   onNextMessage: () => void;
   onStamp: () => void;
   onAddUrge: () => void;
@@ -50,6 +54,7 @@ export function HomeScreen({
           </button>
         </div>
 
+        {hold && <HoldStatus hold={hold} offset={timeOffset} />}
         <button
           type="button"
           disabled={stamping}

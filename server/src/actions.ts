@@ -3,6 +3,9 @@ import { and, asc, eq } from "drizzle-orm";
 import { INSPIRATIONS } from "./record-inspiration";
 import * as schema from "./schema";
 import { seedTest, seedTestUrges } from "./test-data/seed";
+import { supportActions } from "./support/actions";
+import { findRecord, recordImpact, undoHoldRecord, verifyImpact } from "./support/holds";
+import { parseDate, removeRecord, writeRecord } from "./support/records";
 import { saveWeight } from "./weights";
 
 const datasetEnum = z.enum(["prod", "test"]);
@@ -20,6 +23,7 @@ const recordFields = {
   memo: z.string().trim().max(200).nullable().optional(),
   weightKg: z.number().min(20).max(300).nullable().optional(),
   weightDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  holdToken: z.string().optional(),
 };
 
 const recordOut = z.object({
@@ -31,6 +35,10 @@ const recordOut = z.object({
   amount: z.number().nullable(),
   pleasure: z.number().nullable(),
   memo: z.string().nullable(),
+  measurement: z.object({
+    totalMs: z.number(),
+    cooldownMs: z.number(),
+  }).optional(),
 });
 
 type RecordRow = typeof schema.records.$inferSelect;
@@ -59,31 +67,9 @@ const urgeToOut = (u: UrgeRow): z.infer<typeof urgeOut> => ({
   memo: u.memo,
 });
 
-function parseDate(value: string): Date {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new Error("日時の形式が正しくありません");
-  return d;
-}
-
-function recordValues(args: {
-  occurredAt: string;
-  method?: RecordRow["method"];
-  partner?: RecordRow["partner"];
-  amount?: RecordRow["amount"];
-  pleasure?: RecordRow["pleasure"];
-  memo?: RecordRow["memo"];
-}) {
-  return {
-    occurredAt: parseDate(args.occurredAt),
-    method: args.method || null,
-    partner: args.partner ?? null,
-    amount: args.amount ?? null,
-    pleasure: args.pleasure ?? null,
-    memo: args.memo || null,
-  };
-}
-
 export const Actions = {
+  ...supportActions,
+
   listAll: defineAction({
     description: "指定したデータ区分（prod=本番 / test=検証）のととのい記録・ほてほて記録・体重記録を取得します。",
     request: z.object({ dataset: datasetEnum }),
@@ -111,8 +97,22 @@ export const Actions = {
         .where(eq(schema.weights.dataset, args.dataset))
         .orderBy(asc(schema.weights.date));
       const all = await db.select({ dataset: schema.records.dataset }).from(schema.records);
+      const linked = await db.select({
+        recordId: schema.supportSessions.recordId,
+        startedAt: schema.supportSessions.startedAt,
+        stoppedAt: schema.supportSessions.stoppedAt,
+        cooldownMs: schema.supportSessions.cooldownMs,
+      }).from(schema.supportSessions).where(and(
+        eq(schema.supportSessions.dataset, args.dataset), eq(schema.supportSessions.state, "saved"),
+      ));
+      const measurements = new Map(linked.flatMap((item) => item.recordId != null && item.stoppedAt != null
+        ? [[item.recordId, { totalMs: item.stoppedAt - item.startedAt, cooldownMs: item.cooldownMs }] as const]
+        : []));
       return {
-        records: rows.map(toOut),
+        records: rows.map((row) => {
+          const measurement = measurements.get(row.id);
+          return measurement ? { ...toOut(row), measurement } : toOut(row);
+        }),
         urges: us.map(urgeToOut),
         weights: ws.map((w) => ({ date: w.date, kg: w.kg })),
         counts: {
@@ -151,9 +151,14 @@ export const Actions = {
     response: z.object({ ok: z.boolean() }),
     async handler(ctx) {
       const db = ctx.db<typeof schema>();
-      await db.delete(schema.records).where(eq(schema.records.dataset, "test"));
-      await db.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
-      await db.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
+      await db.transaction(async (tx) => {
+        await tx.delete(schema.supportSessions).where(eq(schema.supportSessions.dataset, "test"));
+        await tx.delete(schema.supportPlans).where(eq(schema.supportPlans.dataset, "test"));
+        await tx.delete(schema.records).where(eq(schema.records.dataset, "test"));
+        await tx.delete(schema.supportHolds).where(eq(schema.supportHolds.dataset, "test"));
+        await tx.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
+        await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
+      });
       await seedTest(ctx);
       const flag = await db.select().from(schema.meta).where(eq(schema.meta.key, "test_seeded"));
       if (flag.length === 0) await db.insert(schema.meta).values({ key: "test_seeded", value: "1" });
@@ -164,24 +169,48 @@ export const Actions = {
     },
   }),
 
+  previewRecordImpact: defineAction({
+    description: "追加・編集・削除が、おあずけ期間に与える影響を確認します。",
+    request: z.object({
+      dataset: datasetEnum, id: z.number().int().positive().optional(), occurredAt: z.string().nullable(),
+    }),
+    response: z.object({ message: z.string().nullable(), token: z.string().nullable(), blocked: z.boolean() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const before = args.id == null ? undefined : await findRecord(db, args.dataset, args.id);
+      const at = args.occurredAt == null ? null : parseDate(args.occurredAt).getTime();
+      const { message, token, blocked } = await recordImpact(db, args.dataset, at, before, Date.now());
+      return { message, token, blocked };
+    },
+  }),
+
   addRecord: defineAction({
     description: "指定したデータ区分にととのい記録を1件追加します（日時必須、方法・量・気持ちよさ・体重などは任意）。",
-    request: z.object(recordFields),
+    request: z.object({ ...recordFields, requestKey: z.string().uuid().optional() }),
     response: z.object({ record: recordOut }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
-      const [inserted] = await db
-        .insert(schema.records)
-        .values({
-          dataset: args.dataset,
-          inspiration: args.inspiration ?? null,
-          ...recordValues(args),
-        })
-        .returning();
-      if (!inserted) throw new Error("記録の保存に失敗しました");
-      await saveWeight(ctx, args.dataset, args.weightDate, args.weightKg);
+      const { record } = await db.transaction(async (tx) => {
+        const result = await writeRecord(tx, args, Date.now());
+        if (result.created) await saveWeight(tx, args.dataset, args.weightDate, args.weightKg);
+        return result;
+      });
       ctx.invalidateQueries();
-      return { record: toOut(inserted) };
+      return { record: toOut(record) };
+    },
+  }),
+
+  stampRecord: defineAction({
+    description: "今の時刻を1タップで記録し、進行中のおあずけがあれば終了します。",
+    request: z.object({ dataset: datasetEnum, requestKey: z.string().uuid() }),
+    response: z.object({ record: recordOut, endedHold: z.boolean() }),
+    async handler(ctx, args) {
+      const { record, endedHold } = await ctx.db<typeof schema>().transaction(async (tx) => {
+        const now = Date.now();
+        return writeRecord(tx, { ...args, occurredAt: new Date(now).toISOString(), partner: "self", home: true }, now);
+      });
+      ctx.invalidateQueries();
+      return { record: toOut(record), endedHold };
     },
   }),
 
@@ -190,32 +219,44 @@ export const Actions = {
     request: z.object({ id: z.number().int().positive(), ...recordFields }),
     response: z.object({ record: recordOut }),
     async handler(ctx, args) {
-      const db = ctx.db<typeof schema>();
-      const [updated] = await db
-        .update(schema.records)
-        .set({
-          ...recordValues(args),
-          // An omitted field from an older client leaves the existing selection intact.
-          inspiration: args.inspiration,
-        })
-        .where(and(eq(schema.records.id, args.id), eq(schema.records.dataset, args.dataset)))
-        .returning();
-      if (!updated) throw new Error("その記録は見つかりませんでした");
-      await saveWeight(ctx, args.dataset, args.weightDate, args.weightKg);
+      const { record } = await ctx.db<typeof schema>().transaction(async (tx) => {
+        const result = await writeRecord(tx, args, Date.now());
+        await saveWeight(tx, args.dataset, args.weightDate, args.weightKg);
+        return result;
+      });
       ctx.invalidateQueries();
-      return { record: toOut(updated) };
+      return { record: toOut(record) };
     },
   }),
 
   deleteRecord: defineAction({
     description: "指定したデータ区分のととのい記録を1件削除します。",
+    request: z.object({ id: z.number().int().positive(), dataset: datasetEnum, holdToken: z.string().optional() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      await ctx.db<typeof schema>().transaction(async (tx) => {
+        const record = await findRecord(tx, args.dataset, args.id);
+        if (!record) return;
+        const impact = await recordImpact(tx, args.dataset, null, record, Date.now());
+        verifyImpact(impact, args.holdToken);
+        await removeRecord(tx, record);
+      });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  undoStamp: defineAction({
+    description: "直前のホーム打刻と、その打刻が終了させたおあずけを取り消します。",
     request: z.object({ id: z.number().int().positive(), dataset: datasetEnum }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
-      const db = ctx.db<typeof schema>();
-      await db
-        .delete(schema.records)
-        .where(and(eq(schema.records.id, args.id), eq(schema.records.dataset, args.dataset)));
+      await ctx.db<typeof schema>().transaction(async (tx) => {
+        const record = await findRecord(tx, args.dataset, args.id);
+        if (!record) return;
+        await undoHoldRecord(tx, record, Date.now());
+        await removeRecord(tx, record);
+      });
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -236,7 +277,7 @@ export const Actions = {
           .delete(schema.weights)
           .where(and(eq(schema.weights.dataset, args.dataset), eq(schema.weights.date, args.date)));
       } else {
-        await saveWeight(ctx, args.dataset, args.date, args.kg);
+        await saveWeight(db, args.dataset, args.date, args.kg);
       }
       ctx.invalidateQueries();
       return { ok: true };

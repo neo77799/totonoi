@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { CalendarScreen } from "./calendar/CalendarScreen";
 import { useCalendar } from "./calendar/useCalendar";
@@ -24,6 +24,9 @@ import { SettingsSheet } from "./settings/SettingsSheet";
 import { usePrivacy } from "./settings/usePrivacy";
 import { GraphScreen } from "./stats/GraphScreen";
 import { useChartData } from "./stats/useChartData";
+import { SupportScreen } from "./support/SupportScreen";
+import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirmation";
+import { useSupport } from "./support/useSupport";
 
 export function App() {
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
@@ -31,6 +34,12 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
+  const support = useSupport(effectiveMode, mode !== null);
+  const { confirm, message: holdMessage, answer, dismiss } = useHoldConfirmation();
+
+  useEffect(() => {
+    if (hidden) dismiss();
+  }, [hidden, dismiss]);
 
   const today = dateKey(new Date());
   const { monthCursor, selected, setSelected, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday } = useCalendar(today);
@@ -51,14 +60,16 @@ export function App() {
     useRecordMutations({
       effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
       closeDay, closeRecord, closeUrge, closeWeight, closeSettings,
-      setSheetError, setUrgeError, setWeightError,
+      setSheetError, setUrgeError, setWeightError, confirmHold: confirm,
     });
 
   const switchMode = (m: Mode) => {
+    dismiss();
     clearReaction();
     setMode(m);
     setSelected(today);
     closeDay();
+    closeRecord();
     closeUrge();
     closeWeight();
     closeSettings();
@@ -76,155 +87,168 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
-      <svg width="0" height="0" className="absolute" aria-hidden="true">
-        <defs>
-          <filter id="crayon-rough" x="-30%" y="-30%" width="160%" height="160%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise" />
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
-          </filter>
-        </defs>
-      </svg>
+      <div inert={hidden || holdMessage != null}>
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
+        <svg width="0" height="0" className="absolute" aria-hidden="true">
+          <defs>
+            <filter id="crayon-rough" x="-30%" y="-30%" width="160%" height="160%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
+            </filter>
+          </defs>
+        </svg>
 
-      <main className="mx-auto w-full max-w-2xl px-4 pb-32">
-        <AppHeader mode={effectiveMode} onHide={() => setHidden(true)} onSettings={() => setSettingsOpen(true)} />
-        <RecordsStatus loading={query.isPending || mode === null} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
+        <main className="mx-auto w-full max-w-2xl px-4 pb-32">
+          <AppHeader mode={effectiveMode} onHide={() => setHidden(true)} onSettings={() => setSettingsOpen(true)} />
+          <RecordsStatus loading={query.isPending || mode === null} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
-        {tab === "home" && ready && (
-          <HomeScreen
-            today={today}
-            records={records}
-            urges={urges}
-            stats={stats}
-            todayWeight={todayWeight}
-            previousWeight={previousWeight}
-            mood={mood}
-            message={message}
-            stamping={stamp.isPending}
-            onNextMessage={nextMessage}
-            onStamp={() => stamp.mutate()}
-            onAddUrge={() => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false })}
-            onAddWeight={openWeightSheet}
-            editRecord={editRecord}
-            editUrge={editUrge}
+          {tab === "home" && ready && (
+            <HomeScreen
+              today={today}
+              records={records}
+              urges={urges}
+              stats={stats}
+              todayWeight={todayWeight}
+              previousWeight={previousWeight}
+              mood={mood}
+              message={message}
+              stamping={stamp.isPending}
+              hold={support.data?.holds.find((hold) => hold.status === "active")}
+              timeOffset={support.data?.offset ?? 0}
+              onNextMessage={nextMessage}
+              onStamp={() => stamp.mutate(crypto.randomUUID())}
+              onAddUrge={() => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false })}
+              onAddWeight={openWeightSheet}
+              editRecord={editRecord}
+              editUrge={editUrge}
+            />
+          )}
+
+          {tab === "support" && ready && (
+            support.data ? (
+              <SupportScreen key={effectiveMode} mode={effectiveMode} data={support.data} offset={support.data.offset}
+                invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
+            ) : (
+              <RecordsStatus loading={support.isPending} failed={support.isError} onRetry={() => support.refetch()} />
+            )
+          )}
+
+          {tab === "calendar" && ready && (
+            <CalendarScreen
+              today={today}
+              selected={selected}
+              monthCursor={monthCursor}
+              calendarCells={calendarCells}
+              byDate={byDate}
+              urgesByDate={urgesByDate}
+              weightByDate={weightByDate}
+              onToday={goToToday}
+              onMoveMonth={moveMonth}
+              onSelect={openDay}
+            />
+          )}
+
+          {tab === "graph" && ready && <GraphScreen stats={stats} {...chartData} />}
+        </main>
+
+        <BottomTabs tab={tab} onChange={setTab} />
+
+        {toast && (
+          <ToastNotice
+            key={toast.id}
+            toast={toast}
+            onClose={dismissToast}
+            onDetails={(record) =>
+              openSheet("詳細を追加", formFromRecord(record), "もう記録済みです。閉じても記録は残ります。")
+            }
+            onUndoRecord={(id) => undoStamp.mutate(id)}
+            onUndoUrge={(id) => undoUrge.mutate(id)}
           />
         )}
 
-        {tab === "calendar" && ready && (
-          <CalendarScreen
-            today={today}
-            selected={selected}
-            monthCursor={monthCursor}
-            calendarCells={calendarCells}
-            byDate={byDate}
-            urgesByDate={urgesByDate}
-            weightByDate={weightByDate}
-            onToday={goToToday}
-            onMoveMonth={moveMonth}
-            onSelect={openDay}
+        {settingsOpen && (
+          <SettingsSheet
+            mode={effectiveMode}
+            hideOnOpen={hideOnOpen}
+            onHideOnOpen={changeHideOnOpen}
+            counts={query.data?.counts}
+            resetting={resetTest.isPending}
+            onMode={switchMode}
+            onReset={() => resetTest.mutate()}
+            onClose={closeSettings}
           />
         )}
 
-        {tab === "graph" && ready && <GraphScreen stats={stats} {...chartData} />}
-      </main>
+        {dayOpen && (
+          <DaySheet
+            key={selected}
+            date={selected}
+            isToday={selected === today}
+            records={byDate.get(selected) ?? []}
+            urges={urgesByDate.get(selected) ?? []}
+            weight={weightByDate.get(selected)}
+            initialForm={blankForm(`${selected}T${selected === today ? tokyoParts(new Date()).time : "23:00"}`)}
+            saving={save.isPending}
+            error={sheetError}
+            onSave={(f) => save.mutate(f)}
+            onEdit={editRecord}
+            onEditUrge={editUrge}
+            onAddUrge={() =>
+              openUrgeSheet({
+                id: null,
+                datetime: `${selected}T${selected === today ? tokyoParts(new Date()).time : "22:00"}`,
+                showDatetime: true,
+              })
+            }
+            onDeleteWeight={() => saveDayWeight.mutate({ date: selected, kg: null })}
+            onClose={closeDay}
+          />
+        )}
 
-      <BottomTabs tab={tab} onChange={setTab} />
+        {sheet && (
+          <RecordSheet
+            key={sheet.key}
+            title={sheet.title}
+            subtitle={sheet.subtitle}
+            initial={sheet.form}
+            saving={save.isPending}
+            error={sheetError}
+            onSave={(f) => save.mutate(f)}
+            onDelete={sheet.form.id != null ? () => remove.mutate(sheet.form.id as number) : null}
+            onClose={closeRecord}
+          />
+        )}
 
-      {toast && (
-        <ToastNotice
-          key={toast.id}
-          toast={toast}
-          onClose={dismissToast}
-          onDetails={(record) =>
-            openSheet("詳細を追加", formFromRecord(record), "もう記録済みです。閉じても記録は残ります。")
-          }
-          onUndoRecord={(id) => undoStamp.mutate(id)}
-          onUndoUrge={(id) => undoUrge.mutate(id)}
-        />
-      )}
+        {urgeSheet && (
+          <UrgeSheet
+            key={urgeSheet.key}
+            initial={urgeSheet.form}
+            saving={saveUrge.isPending}
+            error={urgeError}
+            onPick={(level, datetime) => saveUrge.mutate({ level, datetime, id: urgeSheet.form.id })}
+            onDelete={urgeSheet.form.id != null ? () => removeUrge.mutate(urgeSheet.form.id as number) : null}
+            onClose={closeUrge}
+          />
+        )}
 
+        {weightSheetOpen && (
+          <WeightSheet
+            key={`${effectiveMode}-${today}`}
+            date={today}
+            initialKg={todayWeight ?? previousWeight?.kg ?? null}
+            todayKg={todayWeight}
+            previous={previousWeight}
+            saving={saveTodayWeight.isPending || deleteTodayWeight.isPending}
+            error={weightError}
+            onSave={(kg) => saveTodayWeight.mutate(kg)}
+            onDelete={todayWeight != null ? () => deleteTodayWeight.mutate() : null}
+            onClose={closeWeight}
+          />
+        )}
+      </div>
       {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
-
-      {settingsOpen && (
-        <SettingsSheet
-          mode={effectiveMode}
-          hideOnOpen={hideOnOpen}
-          onHideOnOpen={changeHideOnOpen}
-          counts={query.data?.counts}
-          resetting={resetTest.isPending}
-          onMode={switchMode}
-          onReset={() => resetTest.mutate()}
-          onClose={closeSettings}
-        />
-      )}
-
-      {dayOpen && (
-        <DaySheet
-          key={selected}
-          date={selected}
-          isToday={selected === today}
-          records={byDate.get(selected) ?? []}
-          urges={urgesByDate.get(selected) ?? []}
-          weight={weightByDate.get(selected)}
-          initialForm={blankForm(`${selected}T${selected === today ? tokyoParts(new Date()).time : "23:00"}`)}
-          saving={save.isPending}
-          error={sheetError}
-          onSave={(f) => save.mutate(f)}
-          onEdit={editRecord}
-          onEditUrge={editUrge}
-          onAddUrge={() =>
-            openUrgeSheet({
-              id: null,
-              datetime: `${selected}T${selected === today ? tokyoParts(new Date()).time : "22:00"}`,
-              showDatetime: true,
-            })
-          }
-          onDeleteWeight={() => saveDayWeight.mutate({ date: selected, kg: null })}
-          onClose={closeDay}
-        />
-      )}
-
-      {sheet && (
-        <RecordSheet
-          key={sheet.key}
-          title={sheet.title}
-          subtitle={sheet.subtitle}
-          initial={sheet.form}
-          saving={save.isPending}
-          error={sheetError}
-          onSave={(f) => save.mutate(f)}
-          onDelete={sheet.form.id != null ? () => remove.mutate(sheet.form.id as number) : null}
-          onClose={closeRecord}
-        />
-      )}
-
-      {urgeSheet && (
-        <UrgeSheet
-          key={urgeSheet.key}
-          initial={urgeSheet.form}
-          saving={saveUrge.isPending}
-          error={urgeError}
-          onPick={(level, datetime) => saveUrge.mutate({ level, datetime, id: urgeSheet.form.id })}
-          onDelete={urgeSheet.form.id != null ? () => removeUrge.mutate(urgeSheet.form.id as number) : null}
-          onClose={closeUrge}
-        />
-      )}
-
-      {weightSheetOpen && (
-        <WeightSheet
-          key={`${effectiveMode}-${today}`}
-          date={today}
-          initialKg={todayWeight ?? previousWeight?.kg ?? null}
-          todayKg={todayWeight}
-          previous={previousWeight}
-          saving={saveTodayWeight.isPending || deleteTodayWeight.isPending}
-          error={weightError}
-          onSave={(kg) => saveTodayWeight.mutate(kg)}
-          onDelete={todayWeight != null ? () => deleteTodayWeight.mutate() : null}
-          onClose={closeWeight}
-        />
-      )}
+      {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
   );
 }

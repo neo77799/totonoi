@@ -1,0 +1,65 @@
+import { and, eq } from "drizzle-orm";
+import { records, supportSessions } from "../schema";
+import type { SupportDatabase } from "./database";
+import { findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
+import type { Dataset } from "./types";
+
+type Record = typeof records.$inferSelect;
+
+export function parseDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error("日時の形式が正しくありません");
+  return date;
+}
+
+type Fields = {
+  occurredAt: string;
+  method?: Record["method"];
+  partner?: Record["partner"];
+  amount?: Record["amount"];
+  pleasure?: Record["pleasure"];
+  memo?: Record["memo"];
+  inspiration?: Record["inspiration"];
+};
+
+export async function writeRecord(
+  db: SupportDatabase,
+  args: Fields & { dataset: Dataset; id?: number; requestKey?: string; holdToken?: string; home?: boolean },
+  now: number,
+) {
+  if (args.requestKey) {
+    const [previous] = await db.select().from(records).where(and(
+      eq(records.dataset, args.dataset), eq(records.requestKey, args.requestKey),
+    )).limit(1);
+    if (previous) return { record: previous, endedHold: previous.supportHoldId != null && !!args.home, created: false };
+  }
+  const before = args.id == null ? undefined : await findRecord(db, args.dataset, args.id);
+  if (args.id != null && !before) throw new Error("その記録は見つかりませんでした");
+  const occurredAt = args.home ? new Date(now) : parseDate(args.occurredAt);
+  const impact = await recordImpact(db, args.dataset, occurredAt.getTime(), before, now);
+  verifyImpact(impact, args.holdToken, args.home);
+  const values = {
+    occurredAt,
+    method: args.method || null,
+    partner: args.partner ?? null,
+    amount: args.amount ?? null,
+    pleasure: args.pleasure ?? null,
+    memo: args.memo || null,
+    inspiration: args.inspiration,
+    supportHoldId: impact.holdId,
+  };
+
+  const [record] = before
+    ? await db.update(records).set(values).where(and(eq(records.dataset, args.dataset), eq(records.id, before.id))).returning()
+    : await db.insert(records).values({ ...values, dataset: args.dataset, requestKey: args.requestKey }).returning();
+  if (!record) throw new Error("記録の保存に失敗しました");
+  await recordEndsHold(db, impact, record, now, !!args.home);
+  return { record, endedHold: !!impact.hold && impact.hold.endedAt == null && impact.hold.deadline > now, created: !before };
+}
+
+export async function removeRecord(db: SupportDatabase, record: Record) {
+  // Keep the measurement if its linked calendar entry is removed.
+  await db.update(supportSessions).set({ recordId: null })
+    .where(and(eq(supportSessions.dataset, record.dataset), eq(supportSessions.recordId, record.id)));
+  await db.delete(records).where(and(eq(records.dataset, record.dataset), eq(records.id, record.id)));
+}

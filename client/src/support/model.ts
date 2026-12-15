@@ -1,0 +1,48 @@
+import type { api, ApiResponse } from "../api";
+import { localInputValue } from "../records/dates";
+import { INSPIRATION_LABELS } from "../records/labels";
+import type { SessionSetup } from "../../../server/src/support/types";
+
+export type SupportData = ApiResponse<typeof api, "listSupport">;
+export type Hold = SupportData["holds"][number];
+export type Session = SupportData["sessions"][number];
+export type Setup = SessionSetup;
+
+export const emptySetup: Setup = {
+  partner: null, method: null, inspiration: null, planName: null, energy: null, urge: null,
+};
+
+export const primaryButton = "rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--on-accent)] transition active:scale-[0.98] disabled:opacity-50";
+export const secondaryButton = "rounded-full bg-[var(--surface-soft)] px-4 py-2.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
+export const card = "rounded-[28px] bg-[var(--surface)] p-4 shadow-sm";
+export const field = "w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5";
+
+const japaneseDate = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+export const formatSupportDate = (time: number) => japaneseDate.format(new Date(time));
+export const inputDate = (time: number) => localInputValue(new Date(time));
+
+export function duration(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const rest = seconds % 60;
+  return [hours, minutes, rest].slice(hours ? 0 : 1).map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+export function remaining(ms: number) {
+  const minutes = Math.max(0, Math.ceil(ms / 60000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  return (days ? days + "日" : "") + (hours || days ? hours + "時間" : "") + (minutes % 60) + "分";
+}
+
+export function setupSummary(setup: Setup) {
+  return [
+    setup.partner === "self" ? "ひとり" : setup.partner === "partner" ? "相手と" : null,
+    setup.method,
+    setup.inspiration ? INSPIRATION_LABELS[setup.inspiration] : null,
+  ].filter(Boolean).join(" × ");
+}

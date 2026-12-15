@@ -43,6 +43,13 @@
       "when": 1797304681000,
       "tag": "0006_record_inspiration",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797304800000,
+      "tag": "0007_support",
+      "breakpoints": true
     }
   ]
 }
