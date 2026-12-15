@@ -39,7 +39,7 @@ export function SupportHistory({ data, now }: { data: SupportData; now: number }
                     </p>
                     {(session.setup.energy != null || session.setup.urge != null) && (
                       <p className="mt-1 text-xs text-[var(--dim)]">
-                        {session.setup.energy != null && "からだの元気度 " + session.setup.energy + "　"}
+                        {session.setup.energy != null && "カチカチ度 " + session.setup.energy + "　"}
                         {session.setup.urge != null && "ほてほて度 " + session.setup.urge}
                       </p>
                     )}

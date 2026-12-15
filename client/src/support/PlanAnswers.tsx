@@ -1,0 +1,32 @@
+import { INSPIRATION_LABELS } from "../records/labels";
+import { type Setup } from "./model";
+import { paceLabels, type Preferences, type Step } from "./surveyFlow";
+
+export function PlanAnswers({ setup, preferences, onEdit }: {
+  setup: Setup;
+  preferences: Preferences;
+  onEdit: (step: Step) => void;
+}) {
+  const rows: [Step, string, string][] = [
+    ["mood", "今日の気分", preferences.pace ? paceLabels[preferences.pace] : ""],
+    ["time", "時間の目安", preferences.minutes ? `${preferences.minutes}分くらい` : ""],
+    ["partner", "だれと", setup.partner === "self" ? "ひとり" : setup.partner === "partner" ? "相手と" : ""],
+    ["method", "方法", setup.method ?? ""],
+    ["inspiration", "おとも", setup.inspiration ? INSPIRATION_LABELS[setup.inspiration] : ""],
+    ["energy", "カチカチ度", setup.energy?.toString() ?? ""],
+    ["urge", "ほてほて度", setup.urge?.toString() ?? ""],
+  ];
+  return (
+    <dl className="grid gap-1.5">
+      {rows.filter(([step]) => step !== "method" || setup.partner || setup.method).map(([step, label, value]) => (
+        <div key={step} className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-soft)] px-3 py-1.5 text-sm">
+          <dt className="shrink-0 text-[var(--dim)]">{label}</dt>
+          <dd className="min-w-0 text-right">
+            <button type="button" className="min-h-9 break-words font-bold underline decoration-[var(--border)] underline-offset-4"
+              aria-label={`${label}を変更（${value || "未入力"}）`} onClick={() => onEdit(step)}>{value || "未入力"}</button>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

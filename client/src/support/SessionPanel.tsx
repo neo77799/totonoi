@@ -3,7 +3,7 @@ import { FutureConfirm } from "../components/FutureConfirm";
 import { RankPicker } from "../components/ranks";
 import { localInputValue, toOccurredAt } from "../records/dates";
 import { card, duration, field, primaryButton, secondaryButton, setupSummary, type Session } from "./model";
-import { Guide } from "./Survey";
+import { Guide } from "./Guide";
 
 export type SessionCommand = "cooldownStart" | "cooldownEnd" | "stop" | "discard";
 export type SessionSave = {
@@ -14,10 +14,11 @@ export type SessionSave = {
   memo?: string;
 };
 
-export function SessionPanel({ session, now, busy, onCommand, onSave, onBack }: {
+export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, onBack }: {
   session: Session;
   now: number;
   busy: boolean;
+  resumed: boolean;
   onCommand: (command: SessionCommand) => void;
   onSave: (choice: SessionSave) => void;
   onBack: () => void;
@@ -42,7 +43,8 @@ export function SessionPanel({ session, now, busy, onCommand, onSave, onBack }: 
         <h2 className="text-lg font-bold">{running ? "計測中" : "計測の記録"}</h2>
         <button type="button" className={secondaryButton} onClick={onBack}>戻る</button>
       </div>
-      <Guide>
+      <Guide mood={!running ? "happy" : "normal"}>
+        {resumed && <span>続きからだね。 </span>}
         {running
           ? cooling ? "ひと息つこう。全体のタイマーは進んでいるよ。" : "計測中だよ。ひと息つきたいときは、クールダウンを押してね。"
           : "おつかれさま。ととのいとして残す？ 時間だけ残す？"}

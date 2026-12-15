@@ -25,6 +25,7 @@ import { usePrivacy } from "./settings/usePrivacy";
 import { GraphScreen } from "./stats/GraphScreen";
 import { useChartData } from "./stats/useChartData";
 import { SupportScreen } from "./support/SupportScreen";
+import type { PausedSurvey } from "./support/surveyFlow";
 import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirmation";
 import { useSupport } from "./support/useSupport";
 
@@ -32,6 +33,7 @@ export function App() {
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
   const [tab, setTab] = useState<Tab>("home");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
   const support = useSupport(effectiveMode, mode !== null);
@@ -66,6 +68,7 @@ export function App() {
   const switchMode = (m: Mode) => {
     dismiss();
     clearReaction();
+    setPausedSurvey(undefined);
     setMode(m);
     setSelected(today);
     closeDay();
@@ -125,9 +128,10 @@ export function App() {
             />
           )}
 
-          {tab === "support" && ready && (
+          {tab === "support" && mode !== null && (
             support.data ? (
               <SupportScreen key={effectiveMode} mode={effectiveMode} data={support.data} offset={support.data.offset}
+                records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
               <RecordsStatus loading={support.isPending} failed={support.isError} onRetry={() => support.refetch()} />
