@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Mode } from "../records/types";
+import { pickDialogue, type Dialogue } from "./dialogue";
+import { Guide } from "./Guide";
 
 export type ConfirmHoldImpact = (input: {
   dataset: Mode;
@@ -9,7 +11,7 @@ export type ConfirmHoldImpact = (input: {
 }) => Promise<{ token?: string } | null>;
 
 export function useHoldConfirmation() {
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; dialogue?: Dialogue } | null>(null);
   const pending = useRef<((confirmed: boolean) => void) | null>(null);
   const generation = useRef(0);
 
@@ -40,7 +42,9 @@ export function useHoldConfirmation() {
 
     const confirmed = await new Promise<boolean>((resolve) => {
       pending.current = resolve;
-      setMessage(result.message);
+      const dialogue = result.kind === "current" ? pickDialogue("holdConfirmCurrent")
+        : result.kind === "achieved" ? pickDialogue("holdConfirmPast") : undefined;
+      setMessage({ text: result.message!, dialogue });
     });
     return confirmed ? { token: result.token ?? undefined } : null;
   };
@@ -49,7 +53,7 @@ export function useHoldConfirmation() {
 }
 
 export function HoldConfirmation({ message, onAnswer }: {
-  message: string;
+  message: { text: string; dialogue?: Dialogue };
   onAnswer: (confirmed: boolean) => void;
 }) {
   return (
@@ -58,7 +62,8 @@ export function HoldConfirmation({ message, onAnswer }: {
       onKeyDown={(event) => { if (event.key === "Escape") onAnswer(false); }}>
       <div className="w-full max-w-sm rounded-3xl bg-[var(--surface)] p-5 shadow-lg">
         <h2 id="hold-confirm-title" className="text-lg font-bold">おあずけ期間の確認</h2>
-        <p className="mt-3 text-sm leading-relaxed">{message}</p>
+        <p className="mt-3 text-sm leading-relaxed">{message.text}</p>
+        {message.dialogue && <div className="mt-3"><Guide mood={message.dialogue.mood}>{message.dialogue.text}</Guide></div>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus className="rounded-full bg-[var(--surface-soft)] px-4 font-bold" onClick={() => onAnswer(false)}>戻る</button>
           <button type="button" className="rounded-full bg-[var(--accent)] px-4 font-bold text-[var(--on-accent)]" onClick={() => onAnswer(true)}>変更を確定する</button>

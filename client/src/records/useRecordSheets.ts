@@ -20,6 +20,8 @@ export function useRecordSheets(weightByDate: Map<string, number>) {
     originalOccurredAt: r.occurredAt,
     method: r.method ?? "",
     inspiration: r.inspiration ?? null,
+    otomoId: r.otomoId,
+    otomoLabel: r.otomoLabel,
     partner: r.partner ?? "self",
     amount: r.amount,
     pleasure: r.pleasure,

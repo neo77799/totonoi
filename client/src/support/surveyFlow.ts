@@ -1,5 +1,6 @@
 import type { Mood } from "../mascot/types";
-import { INSPIRATIONS, INSPIRATION_LABELS, METHODS_PARTNER, METHODS_SELF, URGE_LABELS } from "../records/labels";
+import { currentOtomo, otomoLabel, type OtomoItem } from "../otomo/model";
+import { METHODS_PARTNER, METHODS_SELF, URGE_LABELS } from "../records/labels";
 import type { Setup } from "./model";
 
 export type Step = "mood" | "time" | "unsure" | "partner" | "method" | "inspiration" | "energy" | "urge";
@@ -12,10 +13,12 @@ const energyLabels = ["", "まだ", "ほんのり", "ほどほど", "しっか�
 const levels = [1, 2, 3, 4, 5];
 
 export type Choice = {
+  id?: string;
   label: string;
   setup?: Partial<Setup>;
   preferences?: Partial<Preferences>;
   selected?: boolean;
+  suggestion?: string;
   next?: Step | "review" | "pause" | "home";
   reply?: string;
   mood?: Mood;
@@ -27,7 +30,7 @@ export function methodsFor(partner: Setup["partner"]) {
   return partner === "self" ? METHODS_SELF.filter((method) => method !== "ゆめの中で") : partner === "partner" ? METHODS_PARTNER : [];
 }
 
-export function questionFor(step: Step, setup: Setup, preferences: Preferences): { prompt: string; choices: Choice[] } {
+export function questionFor(step: Step, setup: Setup, preferences: Preferences, items: readonly OtomoItem[]): { prompt: string; choices: Choice[] } {
   switch (step) {
     case "mood": {
       const choices: Choice[] = [
@@ -69,15 +72,25 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences):
         ...methodsFor(setup.partner).map((method) => ({ label: method, setup: { method }, selected: setup.method === method, reply: "うん、その予定で覚えておくね。" })),
         skip({ method: null }),
       ] };
-    case "inspiration":
+    case "inspiration": {
+      const current = currentOtomo(setup, items);
+      const savedName = current?.name ?? otomoLabel(setup);
+      const keep: Choice[] = savedName && (!current || current.hidden) ? [{ label: `${savedName}を引き継ぐ`, selected: true }] : [];
+      const visible = items.filter((item) => !item.hidden);
+      const shortVisit = preferences.pace === "short" || (preferences.minutes != null && preferences.minutes <= 10);
+      const candidate = shortVisit && !current ? visible.find((item) => item.reaction === "imagination") : undefined;
+      const ordered = candidate ? [candidate, ...visible.filter((item) => item.id !== candidate.id)] : visible;
       return { prompt: "今日はどれをおともにする？", choices: [
-        ...INSPIRATIONS.map((inspiration): Choice => ({
-          label: INSPIRATION_LABELS[inspiration], setup: { inspiration }, selected: setup.inspiration === inspiration,
-          reply: `今日は「${INSPIRATION_LABELS[inspiration]}」がおともね。`,
-          mood: inspiration === "audio" || inspiration === "comic" ? "shy" : "happy",
+        ...keep,
+        ...ordered.map((item): Choice => ({
+          id: item.id, label: item.name, setup: { inspiration: null, otomoId: item.id, otomoLabel: item.name }, selected: setup.otomoId === item.id,
+          suggestion: item.id === candidate?.id ? "準備なしで選べる候補" : undefined,
+          reply: `今日は「${item.name}」がおともね。`,
+          mood: item.reaction === "audio" || item.reaction === "manga" ? "shy" : "happy",
         })),
-        skip({ inspiration: null }),
+        skip({ inspiration: null, otomoId: null, otomoLabel: null }),
       ] };
+    }
     case "energy":
     case "urge": {
       const labels = step === "energy" ? energyLabels : URGE_LABELS;

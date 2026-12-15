@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FutureConfirm } from "../../components/FutureConfirm";
+import { SaveError } from "../../support/SaveError";
 import { localInputValue } from "../dates";
 import { RecordFormFields } from "../RecordFormFields";
 import type { FormState } from "../types";
@@ -42,7 +43,7 @@ export function RecordSheet({
           <RecordFormFields form={form} set={set} idPrefix="rec" />
         </div>
         <div className="pb-safe shrink-0 border-t border-[var(--border)] px-5 pt-3">
-          {error && <p role="alert" className="mb-3 text-sm font-bold text-[var(--accent-deep)]">{error}</p>}
+          {error && <div className="mb-3"><SaveError message={error} /></div>}
           {isFuture && <FutureConfirm checked={futureOk} onChange={setFutureOk} />}
           <button
             type="button"

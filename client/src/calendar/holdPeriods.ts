@@ -1,0 +1,25 @@
+import { toOccurredAt } from "../records/dates";
+import { visibleHoldEnd, type Hold } from "../support/model";
+
+const DAY = 86_400_000;
+
+export function holdsOnDay(key: string, holds: readonly Hold[]) {
+  const start = Date.parse(toOccurredAt(`${key}T00:00`));
+  const end = start + DAY;
+  return holds.filter((hold) => {
+    const endsAt = visibleHoldEnd(hold);
+    // A start and a stamp can share the same millisecond. Keep that starting day visible.
+    if (endsAt === hold.startedAt) return start <= endsAt && endsAt < end;
+    return hold.startedAt < end && endsAt > start;
+  });
+}
+
+export function isHoldActive(hold: Hold, now: number) {
+  return hold.status === "active" && hold.deadline > now;
+}
+
+export function calendarHoldLabel(holds: readonly Hold[], now: number) {
+  if (holds.some((hold) => isHoldActive(hold, now))) return "おあずけ期間（進行中）";
+  if (holds.length) return "おあずけ期間（終了済み）";
+  return "";
+}

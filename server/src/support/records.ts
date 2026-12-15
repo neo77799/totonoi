@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { records, supportSessions } from "../schema";
+import { getOtomoLabel } from "../otomo-settings";
 import type { SupportDatabase } from "./database";
 import { findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
 import type { Dataset } from "./types";
@@ -20,6 +21,7 @@ type Fields = {
   pleasure?: Record["pleasure"];
   memo?: Record["memo"];
   inspiration?: Record["inspiration"];
+  otomoId?: Record["otomoId"];
 };
 
 export async function writeRecord(
@@ -38,6 +40,9 @@ export async function writeRecord(
   const occurredAt = args.home ? new Date(now) : parseDate(args.occurredAt);
   const impact = await recordImpact(db, args.dataset, occurredAt.getTime(), before, now);
   verifyImpact(impact, args.holdToken, args.home);
+  const otomoId = args.otomoId === undefined ? before?.otomoId ?? null : args.otomoId;
+  const otomoLabel = otomoId == null ? null : otomoId === before?.otomoId && before.otomoLabel != null
+    ? before.otomoLabel : await getOtomoLabel(db, args.dataset, otomoId);
   const values = {
     occurredAt,
     method: args.method || null,
@@ -45,7 +50,9 @@ export async function writeRecord(
     amount: args.amount ?? null,
     pleasure: args.pleasure ?? null,
     memo: args.memo || null,
-    inspiration: args.inspiration,
+    inspiration: otomoId != null ? null : args.inspiration,
+    otomoId,
+    otomoLabel,
     supportHoldId: impact.holdId,
   };
 

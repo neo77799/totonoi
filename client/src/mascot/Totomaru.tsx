@@ -3,6 +3,8 @@ import totomaruNormal from "../assets/totomaru-normal.webp";
 import totomaruHappy from "../assets/totomaru-happy.webp";
 import totomaruSleepy from "../assets/totomaru-sleepy.webp";
 import totomaruShy from "../assets/totomaru-shy.webp";
+import totomaruSmirk from "../assets/totomaru-smirk.webp";
+import totomaruFlustered from "../assets/totomaru-flustered.webp";
 
 /* マスコット画像：状態（mood）で表情が切り替わる。白背景なので角丸カードとして見せる */
 const TOTOMARU_IMAGES: Record<Mood, { src: string; alt: string }> = {
@@ -10,6 +12,8 @@ const TOTOMARU_IMAGES: Record<Mood, { src: string; alt: string }> = {
   happy: { src: totomaruHappy, alt: "ととまる（にっこり笑って手を振っている）" },
   sleepy: { src: totomaruSleepy, alt: "ととまる（眠そうにあくびをしている）" },
   shy: { src: totomaruShy, alt: "ととまる（照れてあたふたしている）" },
+  smirk: { src: totomaruSmirk, alt: "ととまる（片方の口角を上げてにやりと笑っている）" },
+  flustered: { src: totomaruFlustered, alt: "ととまる（目を丸くして、こめかみに汗を浮かべている）" },
 };
 
 export function Totomaru({ mood }: { mood: Mood }) {

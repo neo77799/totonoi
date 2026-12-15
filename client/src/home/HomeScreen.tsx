@@ -11,7 +11,7 @@ import type { Hold } from "../support/model";
 
 export function HomeScreen({
   today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping, hold, timeOffset,
-  onNextMessage, onStamp, onAddUrge, onAddWeight, editRecord, editUrge,
+  onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, editRecord, editUrge,
 }: {
   today: string;
   records: RecordItem[];
@@ -28,6 +28,7 @@ export function HomeScreen({
   onStamp: () => void;
   onAddUrge: () => void;
   onAddWeight: () => void;
+  onOpenHold: () => void;
   editRecord: (record: RecordItem) => void;
   editUrge: (urge: UrgeItem) => void;
 }) {
@@ -54,7 +55,7 @@ export function HomeScreen({
           </button>
         </div>
 
-        {hold && <HoldStatus hold={hold} offset={timeOffset} />}
+        {hold && <HoldStatus hold={hold} offset={timeOffset} onOpen={onOpenHold} />}
         <button
           type="button"
           disabled={stamping}

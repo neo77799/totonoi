@@ -2,9 +2,12 @@ import { CrayonCircle, CrayonHeart, FlameIcon } from "../components/markers";
 import { fmtDate } from "../records/dates";
 import { WEEKDAYS } from "../records/labels";
 import type { RecordItem, UrgeItem } from "../records/types";
+import type { Hold } from "../support/model";
+import { useClock } from "../support/useSupport";
+import { calendarHoldLabel, holdsOnDay, isHoldActive } from "./holdPeriods";
 
 export function CalendarScreen({
-  today, selected, monthCursor, calendarCells, byDate, urgesByDate, weightByDate, onToday, onMoveMonth, onSelect,
+  today, selected, monthCursor, calendarCells, byDate, urgesByDate, weightByDate, holds, offset, onToday, onMoveMonth, onSelect,
 }: {
   today: string;
   selected: string;
@@ -13,10 +16,14 @@ export function CalendarScreen({
   byDate: Map<string, RecordItem[]>;
   urgesByDate: Map<string, UrgeItem[]>;
   weightByDate: Map<string, number>;
+  holds: readonly Hold[];
+  offset: number;
   onToday: () => void;
   onMoveMonth: (delta: number) => void;
   onSelect: (key: string) => void;
 }) {
+  const now = useClock(offset, holds.some((hold) => hold.status === "active"));
+  const dayHolds = calendarCells.map((key) => key ? holdsOnDay(key, holds) : []);
   return (
     <section aria-label="カレンダー" className="mt-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between">
@@ -55,14 +62,19 @@ export function CalendarScreen({
           const isToday = key === today;
           const isSelected = key === selected;
           const isFuture = key > today;
+          const periods = dayHolds[i] ?? [];
+          const hold = periods.find((period) => isHoldActive(period, now)) ?? periods[0];
+          const joinsPrevious = i % 7 !== 0 && dayHolds[i - 1]?.some((period) => period.id === hold?.id);
+          const joinsNext = i % 7 !== 6 && dayHolds[i + 1]?.some((period) => period.id === hold?.id);
+          const holdLabel = calendarHoldLabel(periods, now);
           return (
             <button
               key={key}
               type="button"
-              aria-label={`${fmtDate(key)}${isToday ? " 今日" : ""}${count ? ` ととのい${count}回` : ""}${urgeCount ? ` ほてほて${urgeCount}回` : ""}${hasWeight ? " 体重記録あり" : ""}`}
+              aria-label={`${fmtDate(key)}${isToday ? " 今日" : ""}${count ? ` ととのい${count}回` : ""}${urgeCount ? ` ほてほて${urgeCount}回` : ""}${hasWeight ? " 体重記録あり" : ""}${holdLabel ? ` ${holdLabel}` : ""}`}
               aria-pressed={isSelected}
               onClick={() => onSelect(key)}
-              className={`flex aspect-square flex-col items-center justify-center gap-0.5 rounded-2xl text-[15px] transition active:scale-95 ${
+              className={`relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-2xl pb-1 text-[15px] transition active:scale-95 ${
                 isSelected
                   ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
                   : count > 0
@@ -94,6 +106,9 @@ export function CalendarScreen({
                 )}
                 {hasWeight && <CrayonCircle color={isSelected ? "#ffffff" : "#4fbfa0"} size={15} />}
               </span>
+              {hold && <span aria-hidden="true" className={`pointer-events-none absolute bottom-0 h-[3px] ${isHoldActive(hold, now) ? "bg-[var(--hold-line)]" : "bg-[var(--hold-line-past)]"} ${
+                joinsPrevious ? "-left-0.5" : "left-1 rounded-l-full"
+              } ${joinsNext ? "-right-0.5" : "right-1 rounded-r-full"}`} />}
             </button>
           );
         })}
@@ -104,6 +119,7 @@ export function CalendarScreen({
         <li className="flex items-center gap-1"><FlameIcon size={17} />ほてほてした日</li>
         <li className="flex items-center gap-1"><CrayonCircle color="#4fbfa0" size={14} />体重記録</li>
         <li className="flex items-center gap-1"><CrayonCircle color="#f27d9d" size={16} />今日</li>
+        {holds.length > 0 && <li className="flex items-center gap-1"><span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-[var(--hold-line)]" />おあずけ期間</li>}
       </ul>
     </section>
   );

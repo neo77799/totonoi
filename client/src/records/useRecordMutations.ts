@@ -4,6 +4,8 @@ import type { Reaction, ReactionDetail } from "../mascot/types";
 import { localInputValue, toOccurredAt } from "./dates";
 import type { FormState, Mode, RecordItem, UrgeItem } from "./types";
 import type { ConfirmHoldImpact } from "../support/useHoldConfirmation";
+import { pickDialogue } from "../support/dialogue";
+import { remaining } from "../support/model";
 
 export function useRecordMutations({
   effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
@@ -74,7 +76,7 @@ export function useRecordMutations({
     onSuccess: ({ record, endedHold }) => {
       const location = effectiveMode === "test" ? "検証データに記録しました" : "本番データに記録しました";
       showToast(endedHold ? location + "。おあずけは失敗として残しました。" : location, record);
-      showReaction("happy");
+      showReaction("happy", endedHold ? { dialogue: pickDialogue("holdFailed") } : undefined);
     },
     onError: () => showToast("記録に失敗しました。もう一度お試しください。"),
     onSettled: invalidate,
@@ -83,6 +85,12 @@ export function useRecordMutations({
   const undoStamp = useMutation({
     mutationFn: (id: number) => api.undoStamp({ id, dataset: effectiveMode }),
     ...undoOptions,
+    onSuccess: ({ restoredDeadline }) => {
+      undoOptions.onSuccess();
+      if (restoredDeadline != null) showReaction("happy", {
+        dialogue: pickDialogue("holdRestored", { remaining: remaining(restoredDeadline - Date.now()) }),
+      });
+    },
     onError: (error) => showToast(error.message || "取り消しに失敗しました。"),
   });
 
@@ -99,6 +107,7 @@ export function useRecordMutations({
         holdToken: approval.token,
         method: f.method.trim() || null,
         inspiration: f.inspiration,
+        otomoId: f.otomoId,
         partner: f.partner,
         amount: f.amount,
         pleasure: f.pleasure,

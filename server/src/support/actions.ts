@@ -1,5 +1,6 @@
 import { defineAction, z } from "@hatch/space-sdk";
-import { and, count, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, ne, sql } from "drizzle-orm";
+import { getOtomoLabel } from "../otomo-settings";
 import { records, supportHolds, supportPlans, supportSessions } from "../schema";
 import { database } from "./database";
 import { activeHold, DAY_MS, startHold } from "./holds";
@@ -9,6 +10,7 @@ import { dataset, id, planSetup, rank, sessionSetup } from "./types";
 const ok = z.object({ ok: z.boolean() });
 const holdOut = z.object({
   id: z.number(), startedAt: z.number(), deadline: z.number(), endedAt: z.number().nullable(),
+  firstRecordAt: z.number().nullable(),
   status: z.enum(["active", "achieved", "failed", "ended"]),
 });
 const sessionOut = z.object({
@@ -31,6 +33,7 @@ export const supportActions = {
       const holds = await db.select({
         id: supportHolds.id, startedAt: supportHolds.startedAt, deadline: supportHolds.deadline,
         endedAt: supportHolds.endedAt, recordCount: count(records.id),
+        firstRecordAt: sql<number | null>`min(${records.occurredAt})`,
       }).from(supportHolds)
         .leftJoin(records, and(eq(records.supportHoldId, supportHolds.id), eq(records.dataset, dataset)))
         .where(eq(supportHolds.dataset, dataset))
@@ -71,13 +74,17 @@ export const supportActions = {
     request: z.object({ dataset, id, name: z.string().trim().min(1).max(60), setup: planSetup }),
     response: ok,
     async handler(ctx, args) {
-      const [saved] = await database(ctx).insert(supportPlans).values({ ...args, updatedAt: Date.now() })
-        .onConflictDoUpdate({
-          target: supportPlans.id,
-          set: { name: args.name, setup: args.setup, updatedAt: Date.now() },
-          setWhere: eq(supportPlans.dataset, args.dataset),
-        }).returning({ id: supportPlans.id });
-      if (!saved) throw new Error("プランを保存できませんでした。");
+      await database(ctx).transaction(async (tx) => {
+        const setup = { ...args.setup, otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null };
+        const updatedAt = Date.now();
+        const [saved] = await tx.insert(supportPlans).values({ ...args, setup, updatedAt })
+          .onConflictDoUpdate({
+            target: supportPlans.id,
+            set: { name: args.name, setup, updatedAt },
+            setWhere: eq(supportPlans.dataset, args.dataset),
+          }).returning({ id: supportPlans.id });
+        if (!saved) throw new Error("プランを保存できませんでした。");
+      });
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -106,7 +113,8 @@ export const supportActions = {
         if (pending.length > 0) throw new Error("進行中の計測か、保存前の計測があります。");
         const now = Date.now();
         if (await activeHold(tx, args.dataset, now)) throw new Error("おあずけ期間が終わってから計測できます。");
-        await tx.insert(supportSessions).values({ ...args, state: "running", startedAt: now });
+        const setup = { ...args.setup, otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null };
+        await tx.insert(supportSessions).values({ ...args, setup, state: "running", startedAt: now });
       });
       ctx.invalidateQueries();
       return { ok: true };
@@ -165,6 +173,7 @@ export const supportActions = {
           partner: session.setup.partner,
           method: session.setup.method,
           inspiration: session.setup.inspiration,
+          otomoId: session.setup.otomoId,
           amount: args.amount,
           pleasure: args.pleasure,
           memo: args.memo,

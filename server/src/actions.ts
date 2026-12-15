@@ -1,11 +1,13 @@
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { and, asc, eq } from "drizzle-orm";
 import { INSPIRATIONS } from "./record-inspiration";
+import { otomoActions } from "./otomo-settings";
 import * as schema from "./schema";
 import { seedTest, seedTestUrges } from "./test-data/seed";
 import { supportActions } from "./support/actions";
 import { findRecord, recordImpact, undoHoldRecord, verifyImpact } from "./support/holds";
 import { parseDate, removeRecord, writeRecord } from "./support/records";
+import { otomoId } from "./support/types";
 import { saveWeight } from "./weights";
 
 const datasetEnum = z.enum(["prod", "test"]);
@@ -17,6 +19,7 @@ const recordFields = {
   occurredAt: z.string().min(1),
   method: z.string().trim().max(40).nullable().optional(),
   inspiration: inspirationEnum.nullable().optional(),
+  otomoId: otomoId.nullable().optional(),
   partner: z.enum(["self", "partner"]).nullable().optional(),
   amount: rank,
   pleasure: rank,
@@ -31,6 +34,8 @@ const recordOut = z.object({
   occurredAt: z.string(),
   method: z.string().nullable(),
   inspiration: inspirationEnum.nullable(),
+  otomoId: otomoId.nullable().optional(),
+  otomoLabel: z.string().max(40).nullable().optional(),
   partner: z.enum(["self", "partner"]).nullable(),
   amount: z.number().nullable(),
   pleasure: z.number().nullable(),
@@ -47,6 +52,8 @@ const toOut = (r: RecordRow): z.infer<typeof recordOut> => ({
   occurredAt: r.occurredAt.toISOString(),
   method: r.method,
   inspiration: r.inspiration,
+  otomoId: r.otomoId,
+  otomoLabel: r.otomoLabel,
   partner: r.partner,
   amount: r.amount,
   pleasure: r.pleasure,
@@ -69,6 +76,7 @@ const urgeToOut = (u: UrgeRow): z.infer<typeof urgeOut> => ({
 
 export const Actions = {
   ...supportActions,
+  ...otomoActions,
 
   listAll: defineAction({
     description: "指定したデータ区分（prod=本番 / test=検証）のととのい記録・ほてほて記録・体重記録を取得します。",
@@ -174,13 +182,16 @@ export const Actions = {
     request: z.object({
       dataset: datasetEnum, id: z.number().int().positive().optional(), occurredAt: z.string().nullable(),
     }),
-    response: z.object({ message: z.string().nullable(), token: z.string().nullable(), blocked: z.boolean() }),
+    response: z.object({
+      message: z.string().nullable(), token: z.string().nullable(), blocked: z.boolean(),
+      kind: z.enum(["current", "achieved", "previous"]).nullable(),
+    }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
       const before = args.id == null ? undefined : await findRecord(db, args.dataset, args.id);
       const at = args.occurredAt == null ? null : parseDate(args.occurredAt).getTime();
-      const { message, token, blocked } = await recordImpact(db, args.dataset, at, before, Date.now());
-      return { message, token, blocked };
+      const { message, token, blocked, kind } = await recordImpact(db, args.dataset, at, before, Date.now());
+      return { message, token, blocked, kind };
     },
   }),
 
@@ -249,16 +260,17 @@ export const Actions = {
   undoStamp: defineAction({
     description: "直前のホーム打刻と、その打刻が終了させたおあずけを取り消します。",
     request: z.object({ id: z.number().int().positive(), dataset: datasetEnum }),
-    response: z.object({ ok: z.boolean() }),
+    response: z.object({ ok: z.boolean(), restoredDeadline: z.number().nullable() }),
     async handler(ctx, args) {
-      await ctx.db<typeof schema>().transaction(async (tx) => {
+      const restoredDeadline = await ctx.db<typeof schema>().transaction(async (tx) => {
         const record = await findRecord(tx, args.dataset, args.id);
-        if (!record) return;
-        await undoHoldRecord(tx, record, Date.now());
+        if (!record) return null;
+        const restored = await undoHoldRecord(tx, record, Date.now());
         await removeRecord(tx, record);
+        return restored;
       });
       ctx.invalidateQueries();
-      return { ok: true };
+      return { ok: true, restoredDeadline };
     },
   }),
 

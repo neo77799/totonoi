@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Data, Mode } from "../records/types";
+import { OtomoSettings } from "./OtomoSettings";
 
 export function SettingsSheet({
   mode,
@@ -77,6 +78,8 @@ export function SettingsSheet({
         <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
           検証データと本番データは完全に分かれて保存されます。切り替えても、もう一方の記録には影響しません。
         </p>
+
+        <OtomoSettings key={mode} />
 
         <div className="mt-6 border-t border-[var(--border)] pt-4">
           <p className="mb-2 text-sm font-bold">プライバシー</p>

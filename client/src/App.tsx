@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { CalendarScreen } from "./calendar/CalendarScreen";
+import { calendarHoldLabel, holdsOnDay } from "./calendar/holdPeriods";
 import { useCalendar } from "./calendar/useCalendar";
 import { AppHeader } from "./components/AppHeader";
 import { BottomTabs, type Tab } from "./components/BottomTabs";
@@ -9,6 +10,7 @@ import { ToastNotice } from "./components/ToastNotice";
 import { useToast } from "./components/useToast";
 import { HomeScreen } from "./home/HomeScreen";
 import { useTotomaru } from "./mascot/useTotomaru";
+import { OtomoProvider } from "./otomo/OtomoProvider";
 import { dateKey, localInputValue, tokyoParts } from "./records/dates";
 import { DaySheet } from "./records/sheets/DaySheet";
 import { RecordSheet } from "./records/sheets/RecordSheet";
@@ -32,11 +34,14 @@ import { useSupport } from "./support/useSupport";
 export function App() {
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
   const [tab, setTab] = useState<Tab>("home");
+  const [openHold, setOpenHold] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
   const support = useSupport(effectiveMode, mode !== null);
+  const holds = support.data?.holds ?? [];
+  const timeOffset = support.data?.offset ?? 0;
   const { confirm, message: holdMessage, answer, dismiss } = useHoldConfirmation();
 
   useEffect(() => {
@@ -86,9 +91,15 @@ export function App() {
     setDayOpen(true);
   };
 
+  const openHoldDetails = () => {
+    setOpenHold(true);
+    setTab("support");
+  };
+
   const ready = query.data && mode !== null;
 
   return (
+    <OtomoProvider mode={effectiveMode}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <div inert={hidden || holdMessage != null}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
@@ -117,8 +128,9 @@ export function App() {
               mood={mood}
               message={message}
               stamping={stamp.isPending}
-              hold={support.data?.holds.find((hold) => hold.status === "active")}
-              timeOffset={support.data?.offset ?? 0}
+              hold={holds.find((hold) => hold.status === "active")}
+              timeOffset={timeOffset}
+              onOpenHold={openHoldDetails}
               onNextMessage={nextMessage}
               onStamp={() => stamp.mutate(crypto.randomUUID())}
               onAddUrge={() => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false })}
@@ -131,6 +143,7 @@ export function App() {
           {tab === "support" && mode !== null && (
             support.data ? (
               <SupportScreen key={effectiveMode} mode={effectiveMode} data={support.data} offset={support.data.offset}
+                openHold={openHold}
                 records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -147,6 +160,8 @@ export function App() {
               byDate={byDate}
               urgesByDate={urgesByDate}
               weightByDate={weightByDate}
+              holds={holds}
+              offset={timeOffset}
               onToday={goToToday}
               onMoveMonth={moveMonth}
               onSelect={openDay}
@@ -156,7 +171,7 @@ export function App() {
           {tab === "graph" && ready && <GraphScreen stats={stats} {...chartData} />}
         </main>
 
-        <BottomTabs tab={tab} onChange={setTab} />
+        <BottomTabs tab={tab} onChange={(next) => { setOpenHold(false); setTab(next); }} />
 
         {toast && (
           <ToastNotice
@@ -192,6 +207,7 @@ export function App() {
             records={byDate.get(selected) ?? []}
             urges={urgesByDate.get(selected) ?? []}
             weight={weightByDate.get(selected)}
+            holdLabel={calendarHoldLabel(holdsOnDay(selected, holds), Date.now() + timeOffset)}
             initialForm={blankForm(`${selected}T${selected === today ? tokyoParts(new Date()).time : "23:00"}`)}
             saving={save.isPending}
             error={sheetError}
@@ -254,5 +270,6 @@ export function App() {
       {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
       {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
+    </OtomoProvider>
   );
 }

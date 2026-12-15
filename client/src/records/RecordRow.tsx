@@ -1,6 +1,6 @@
 import { RankDots } from "../components/ranks";
 import { dateKey, fmtDate, fmtTime } from "./dates";
-import { INSPIRATION_LABELS } from "./labels";
+import { otomoLabel } from "../otomo/model";
 import type { RecordItem } from "./types";
 import { duration } from "../support/model";
 
@@ -15,7 +15,8 @@ export function RecordRow({
   onEdit: (r: RecordItem) => void;
 }) {
   const key = dateKey(new Date(record.occurredAt));
-  const inspiration = record.inspiration && `おかず ${INSPIRATION_LABELS[record.inspiration]}`;
+  const name = otomoLabel(record);
+  const inspiration = name && `おとも ${name}`;
   return (
     <button
       type="button"

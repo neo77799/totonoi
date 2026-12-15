@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FutureConfirm } from "../components/FutureConfirm";
 import { RankPicker } from "../components/ranks";
 import { localInputValue, toOccurredAt } from "../records/dates";
+import { useDialogue, type Scene } from "./dialogue";
 import { card, duration, field, primaryButton, secondaryButton, setupSummary, type Session } from "./model";
 import { Guide } from "./Guide";
 
@@ -35,6 +36,14 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
   const [futureOk, setFutureOk] = useState(false);
   const running = session.state === "running";
   const cooling = session.cooldownSince != null;
+  const [resumedAt] = useState(() => resumed ? { stopped: !running, cooledSince: session.cooldownSince } : undefined);
+  const [stopDuringCooldown, setStopDuringCooldown] = useState(false);
+  const scene: Scene = !running
+    ? resumedAt?.stopped ? "timerResumeStopped" : stopDuringCooldown ? "cooldownStop" : "timerStop"
+    : cooling ? resumedAt?.cooledSince === session.cooldownSince ? "cooldownResume"
+      : session.cooldownMs > 0 ? "cooldownRepeat" : "cooldownStart"
+      : session.cooldownMs > 0 ? "cooldownEnd" : "timerStart";
+  const dialogue = useDialogue(scene);
   const future = datetime != null && datetime > localInputValue(new Date());
 
   return (
@@ -43,11 +52,11 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
         <h2 className="text-lg font-bold">{running ? "計測中" : "計測の記録"}</h2>
         <button type="button" className={secondaryButton} onClick={onBack}>戻る</button>
       </div>
-      <Guide mood={!running ? "happy" : "normal"}>
+      <Guide mood={dialogue?.mood ?? (!running ? "happy" : "normal")}>
         {resumed && <span>続きからだね。 </span>}
-        {running
+        {dialogue?.text ?? (running
           ? cooling ? "ひと息つこう。全体のタイマーは進んでいるよ。" : "計測中だよ。ひと息つきたいときは、クールダウンを押してね。"
-          : "おつかれさま。ととのいとして残す？ 時間だけ残す？"}
+          : "おつかれさま。ととのいとして残す？ 時間だけ残す？")}
       </Guide>
       <div className="my-5 text-center">
         <p className="text-xs font-bold text-[var(--dim)]">{session.setup.planName ?? (setupSummary(session.setup) || "タイマー")}</p>
@@ -60,7 +69,10 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
             onClick={() => onCommand(cooling ? "cooldownEnd" : "cooldownStart")}>
             {cooling ? "クールダウンを終える" : "クールダウン"}
           </button>
-          <button type="button" className={primaryButton} disabled={busy} onClick={() => onCommand("stop")}>おしまい</button>
+          <button type="button" className={primaryButton} disabled={busy} onClick={() => {
+            setStopDuringCooldown(cooling);
+            onCommand("stop");
+          }}>おしまい</button>
         </div>
       ) : (
         <div className="grid gap-3">

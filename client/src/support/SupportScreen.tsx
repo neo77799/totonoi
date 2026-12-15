@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Mood } from "../mascot/types";
+import { currentOtomo, otomoLabel } from "../otomo/model";
+import { useOtomo } from "../otomo/OtomoProvider";
 import type { Mode, RecordItem } from "../records/types";
-import { checkIn } from "./checkIn";
+import { checkIn, visitHistory } from "./checkIn";
+import { entranceDialogue, otomoDialogue, pickDialogue, praiseDialogue, reviewScene, useDialogue, type Dialogue } from "./dialogue";
 import { Guide } from "./Guide";
 import { HoldPanel } from "./HoldPanel";
 import {
@@ -10,6 +13,8 @@ import {
   type Setup, type SupportData,
 } from "./model";
 import { PlanAnswers } from "./PlanAnswers";
+import { SaveError } from "./SaveError";
+import { SupportEntrance } from "./SupportEntrance";
 import { SessionPanel, type SessionCommand, type SessionSave } from "./SessionPanel";
 import { Survey } from "./Survey";
 import { emptyPreferences, followingStep, type Choice, type PausedSurvey, type Step } from "./surveyFlow";
@@ -20,21 +25,24 @@ import { useClock } from "./useSupport";
 type View = "home" | "hold" | "plans" | "survey" | "review" | "session";
 type Turn = { step: Step; text: string; mood: Mood };
 
-export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPause, invalidate, confirm, onHoldStarted }: {
+export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPause, openHold, invalidate, confirm, onHoldStarted }: {
   mode: Mode;
   data: SupportData;
   records?: readonly RecordItem[];
   pausedSurvey?: PausedSurvey;
   onPause: (draft?: PausedSurvey) => void;
+  openHold: boolean;
   offset: number;
   invalidate: () => Promise<void>;
   confirm: ConfirmHoldImpact;
   onHoldStarted: () => void;
 }) {
+  const { items: otomoItems } = useOtomo();
   const pending = data.sessions.find((session) => session.state !== "saved");
   const now = useClock(offset, data.holds.some((hold) => hold.status === "active") || pending?.state === "running");
   const active = data.holds.find((hold) => hold.status === "active" && hold.deadline > now);
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(openHold ? "hold" : "home");
+  const [entrance, setEntrance] = useState(() => entranceDialogue(records, Date.now() + offset, active?.deadline));
   const [setup, setSetup] = useState<Setup>(emptySetup);
   const [planId, setPlanId] = useState<string>();
   const [turn, setTurn] = useState<Turn>({ step: "mood", text: "", mood: "normal" });
@@ -42,7 +50,8 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   const [surveyOrigin, setSurveyOrigin] = useState<"new" | "review" | "single">("new");
   const [preferences, setPreferences] = useState(emptyPreferences);
   const [greeting, setGreeting] = useState<ReturnType<typeof checkIn>>();
-  const [reviewReply, setReviewReply] = useState("");
+  const [reviewReply, setReviewReply] = useState<Dialogue>();
+  const [reviewGuidance, setReviewGuidance] = useState<Dialogue>();
   const [paused, setPaused] = useState(false);
   const [resumed, setResumed] = useState(false);
   const [planName, setPlanName] = useState("");
@@ -50,11 +59,14 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   const [deleting, setDeleting] = useState(false);
   const [achieved, setAchieved] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Dialogue>();
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const focusArea = useRef<HTMLDivElement>(null);
   const latestHold = data.holds[0];
+  const holdCountdown = active ? remaining(active.deadline - now) : "";
+  const holdGuidance = useDialogue("holdActive", { remaining: holdCountdown });
+  const achievement = useDialogue("holdAchieved");
   const [seenAchievement, setSeenAchievement] = useState(() => {
     try { return Number(localStorage.getItem("totonoi-seen-hold-" + mode)); }
     catch { return 0; }
@@ -94,22 +106,27 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   }
 
   function move(to: View) {
+    if (to === "home") setEntrance(entranceDialogue(records, Date.now() + offset, active?.deadline));
     setError("");
-    setNotice("");
+    setNotice(undefined);
     setView(to);
   }
 
   function edit(setup: Setup, id?: string) {
     const enteredAt = Date.now() + offset;
     const visit = checkIn(records, enteredAt);
-    setSetup(setup);
+    const { count, days } = visitHistory(records ?? [], enteredAt);
+    const selectedOtomo = currentOtomo(setup, otomoItems);
+    setSetup(selectedOtomo ? { ...setup, otomoLabel: selectedOtomo.name } : setup);
     setPlanId(id);
     setPlanName(setup.planName ?? "");
     setNaming(false);
     setDeleting(false);
     setPreferences(emptyPreferences);
     setGreeting(visit);
-    setReviewReply("");
+    setReviewReply(undefined);
+    setReviewGuidance(id ? pickDialogue(currentOtomo(setup, otomoItems)?.hidden ? "reviewHiddenOtomo" : "reviewSavedPlan", { days })
+      : pickDialogue(reviewScene(count, days), { days }));
     setPaused(false);
     onPause();
     setTurn({ step: "mood", text: visit.text, mood: visit.mood });
@@ -136,44 +153,58 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   }
 
   function reviewStep(step: Step, single = true) {
-    setReviewReply("");
+    setReviewReply(undefined);
     setTrail([]);
     setSurveyOrigin(single ? "single" : "review");
     setTurn({ step, text: "", mood: "normal" });
     move("survey");
   }
 
-  function review(text = "", waiting = false) {
-    setReviewReply(text);
+  function review(reply?: Dialogue, waiting = false) {
+    setReviewReply(reply);
     setPaused(waiting);
+    if (planId && !waiting) setReviewGuidance(pickDialogue("reviewEditedPlan"));
     onPause(waiting ? { setup, preferences, planId } : undefined);
     move("review");
   }
 
   function answerSurvey(choice: Choice) {
-    setSetup({ ...setup, ...choice.setup });
+    const updated = { ...setup, ...choice.setup };
+    const fallback = { text: choice.reply ?? "", mood: choice.mood ?? "normal" } as const;
+    setSetup(updated);
     setPreferences({ ...preferences, ...choice.preferences });
 
     if (choice.next === "home") {
       setPaused(false);
       onPause();
       move("home");
-      setNotice(choice.reply ?? "");
+      setNotice(fallback);
       return;
     }
     if (choice.next === "pause") {
-      review(choice.reply, true);
+      review(fallback, true);
       return;
     }
     const next = choice.next ?? followingStep[turn.step] ?? "review";
     const keepAsking = (turn.step === "mood" && (next === "time" || next === "unsure")) || turn.step === "unsure";
     const otomoOnly = turn.step === "inspiration" && trail.at(-1)?.step === "unsure";
+    const otomo = currentOtomo(updated, otomoItems);
+    const otomoReply = turn.step === "inspiration" || next === "energy"
+      ? otomoDialogue(otomo?.reaction, otomo?.name ?? otomoLabel(updated)) : undefined;
     if (next === "review" || otomoOnly || (surveyOrigin === "single" && !keepAsking)) {
-      review(choice.reply);
+      const acknowledgement = otomoReply?.text.match(/^.*?[。！？]/)?.[0];
+      review(acknowledgement && !/カチカチ|ほてほて/.test(acknowledgement)
+        ? { ...otomoReply!, text: acknowledgement } : fallback);
       return;
     }
+    const reply = next === "partner" ? pickDialogue(records?.length === 0 ? "surveyPartnerFirst" : "surveyPartner")
+      : next === "method" ? pickDialogue(updated.partner === "self" ? "surveySelf" : "surveyWithPartner")
+      : next === "inspiration" && turn.step === "method" ? pickDialogue("surveyOtomo")
+      : next === "energy" ? otomoReply
+      : next === "urge" ? pickDialogue(updated.energy == null ? "surveyUrgeSkipped" : "surveyUrge")
+      : undefined;
     setTrail([...trail, turn]);
-    setTurn({ step: next, text: choice.reply ?? "", mood: choice.mood ?? "normal" });
+    setTurn({ step: next, ...(reply ?? fallback) });
   }
 
   function sessionCommand(command: SessionCommand) {
@@ -198,31 +229,31 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
     }, () => {
       if (!completed) return;
       move("home");
-      setNotice(save.choice === "record" ? "ととのいの記録を残したよ。" : "計測の時間を残したよ。");
+      if (save.choice === "record") {
+        const savedLine = pickDialogue("recordSaved");
+        const praise = praiseDialogue(save.amount, save.pleasure);
+        setNotice({
+          mood: praise?.mood ?? savedLine?.mood ?? "happy",
+          text: [savedLine?.text, praise?.text].filter(Boolean).join(" "),
+        });
+      } else {
+        setNotice(pickDialogue(pending.cooldownMs > 0 ? "measurementWithCooldown" : "measurementSaved")
+          ?? { text: "計測の時間を残したよ。", mood: "happy" });
+      }
     });
   }
 
   return (
     <div ref={focusArea} tabIndex={-1} className="mt-4 space-y-4 outline-none" aria-label="おたのしみ">
-      {error && <p role="alert" className="rounded-2xl bg-[var(--surface-soft)] p-3 text-sm font-bold text-[var(--accent-deep)]">{error}</p>}
+      {error && <SaveError message={error} />}
 
       {view === "home" && (
         <>
-          <h1 className="text-xl font-bold">おたのしみ</h1>
-          {notice && <Guide>{notice}</Guide>}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" className={card + " min-h-28 text-left"} onClick={() => move("hold")}>
-              <span className="block text-base font-bold">おあずけ</span>
-              <span className="mt-1 block text-xs leading-relaxed text-[var(--dim)]">{active ? "進行中" : "休む期間を決める"}</span>
-            </button>
-            <button type="button" className={card + " min-h-28 text-left"} onClick={openSupport}>
-              <span className="block text-base font-bold">ととのいサポート</span>
-              <span className="mt-1 block text-xs leading-relaxed text-[var(--dim)]">
-                {pending?.state === "running" ? "計測に戻る" : pending ? "保存前の計測に戻る"
-                  : pausedSurvey ? "相談の続きに戻る" : "プランを考えてはじめる"}
-              </span>
-            </button>
-          </div>
+          {notice?.text && <Guide mood={notice.mood}>{notice.text}</Guide>}
+          <SupportEntrance greeting={entrance} onHold={() => move("hold")} onSupport={openSupport}
+            holdStatus={active ? `進行中 · あと${remaining(active.deadline - now)}` : "休む期間を決める"}
+            supportStatus={pending?.state === "running" ? "計測に戻る" : pending ? "保存前の計測に戻る"
+              : pausedSurvey ? "相談の続きに戻る" : "プランを考えてはじめる"} />
           <SupportHistory data={data} now={now} />
         </>
       )}
@@ -244,7 +275,9 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
           <button type="button" className={secondaryButton} onClick={() => move("home")}>おたのしみに戻る</button>
           <section className={card}>
             <h2 className="mb-3 text-lg font-bold">ととのいサポート</h2>
-            <Guide>{achieved ? "おあずけを達成したよ。ひと息ついて、どんなプランでいく？" : "新しいプランを考える？ いつものプランでもいいよ。"}</Guide>
+            <Guide mood={achieved ? achievement?.mood : undefined}>{achieved
+              ? achievement?.text ?? "おあずけを達成したよ。ひと息ついて、どんなプランでいく？"
+              : "新しいプランを考える？ いつものプランでもいいよ。"}</Guide>
             <button type="button" className={"mt-4 w-full " + primaryButton} onClick={() => edit(emptySetup)}>
               ととまるとプランを作る
             </button>
@@ -284,9 +317,12 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
 
       {view === "review" && (
         <section className={card}>
-          <Guide mood={active || paused ? "normal" : greeting?.mood ?? "happy"}>
-            {active ? <p className="mb-1">おあずけはあと{remaining(active.deadline - now)}。</p>
-              : (reviewReply || (planId && greeting?.text)) && <p className="mb-1">{reviewReply || greeting?.text}</p>}
+          <Guide mood={active ? holdGuidance?.mood : paused ? "normal" : reviewReply?.mood || reviewGuidance?.mood || greeting?.mood || "happy"}>
+            {active ? <p className="mb-1">おあずけはあと{holdCountdown}。{holdGuidance && " " + holdGuidance.text}</p>
+              : <>
+                  {planId && greeting?.text && <p className="mb-1">{greeting.text}</p>}
+                  {(reviewGuidance || reviewReply?.text) && <p className="mb-1">{[reviewReply?.text, reviewGuidance?.text].filter(Boolean).join(" ")}</p>}
+                </>}
             <p className="font-bold">{active ? "今日はプランだけ準備しておこうか。"
               : paused ? "ひと息ついて、準備できたらまた教えてね。" : "今日のプラン、こんな感じだね。じゃあ、始めようか〜"}</p>
           </Guide>
@@ -314,8 +350,8 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
                 onClick={() => {
                   const id = planId ?? crypto.randomUUID();
                   const name = planName.trim();
-                  const { partner, method, inspiration } = setup;
-                  void run(() => api.saveSupportPlan({ dataset: mode, id, name, setup: { partner, method, inspiration } }),
+                  const { partner, method, inspiration, otomoId } = setup;
+                  void run(() => api.saveSupportPlan({ dataset: mode, id, name, setup: { partner, method, inspiration, otomoId } }),
                     () => {
                       const savedSetup = { ...setup, planName: name };
                       setPlanId(id);

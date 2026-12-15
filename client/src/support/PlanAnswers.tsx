@@ -1,4 +1,5 @@
-import { INSPIRATION_LABELS } from "../records/labels";
+import { currentOtomo, otomoLabel } from "../otomo/model";
+import { useOtomo } from "../otomo/OtomoProvider";
 import { type Setup } from "./model";
 import { paceLabels, type Preferences, type Step } from "./surveyFlow";
 
@@ -7,12 +8,14 @@ export function PlanAnswers({ setup, preferences, onEdit }: {
   preferences: Preferences;
   onEdit: (step: Step) => void;
 }) {
+  const { items } = useOtomo();
+  const otomo = currentOtomo(setup, items);
   const rows: [Step, string, string][] = [
     ["mood", "今日の気分", preferences.pace ? paceLabels[preferences.pace] : ""],
     ["time", "時間の目安", preferences.minutes ? `${preferences.minutes}分くらい` : ""],
     ["partner", "だれと", setup.partner === "self" ? "ひとり" : setup.partner === "partner" ? "相手と" : ""],
     ["method", "方法", setup.method ?? ""],
-    ["inspiration", "おとも", setup.inspiration ? INSPIRATION_LABELS[setup.inspiration] : ""],
+    ["inspiration", "おとも", otomo ? `${otomo.name}${otomo.hidden ? "（非表示）" : ""}` : otomoLabel(setup)],
     ["energy", "カチカチ度", setup.energy?.toString() ?? ""],
     ["urge", "ほてほて度", setup.urge?.toString() ?? ""],
   ];

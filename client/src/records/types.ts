@@ -12,6 +12,8 @@ export type FormState = {
   originalOccurredAt?: string;
   method: string;
   inspiration: RecordItem["inspiration"];
+  otomoId?: RecordItem["otomoId"];
+  otomoLabel?: RecordItem["otomoLabel"];
   partner: RecordItem["partner"];
   amount: number | null;
   pleasure: number | null;

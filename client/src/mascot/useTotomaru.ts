@@ -52,15 +52,15 @@ export function useTotomaru(
   };
 
   /* 表情：打刻・体重記録の直後はうれしい／ほてほて記録直後は照れ、今日ととのったらうれしい、ブランク7日〜は眠そう、それ以外は通常 */
-  const mood: Mood =
-    reaction === "weight"
+  const mood: Mood = (reaction && reactionDetail.dialogue?.mood) ??
+    (reaction === "weight"
       ? "happy"
       : (reaction ??
         (stats.todayCount > 0
           ? "happy"
           : stats.sinceLast != null && stats.sinceLast >= 7
             ? "sleepy"
-            : "normal"));
+            : "normal")));
   /* ととまるのひとこと。表情と連動し、ブランクの長さで段階的に変わる。
      開くたびに変わり、吹き出しタップでも必ず次のひとことになる（同じものは連続しない）。
      通常時は時間帯の挨拶が、開いたときと4タップごとに前に付く。 */
@@ -73,6 +73,7 @@ export function useTotomaru(
       return `${pickTotomaru(TOTOMARU_GREETINGS[greetingBand()], messageSeed, 3)}${body}`;
     };
     const days = stats.sinceLast ?? 0;
+    if (reaction && reactionDetail.dialogue) return reactionDetail.dialogue.text;
     if (reaction === "happy") return say(TOTOMARU_MESSAGES.reactionHappy);
     if (reaction === "shy")
       return say(TOTOMARU_MESSAGES.reactionShy, { level: reactionDetail.level ?? "" });

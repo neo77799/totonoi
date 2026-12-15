@@ -16,6 +16,7 @@ export function DaySheet({
   records,
   urges,
   weight,
+  holdLabel,
   initialForm,
   saving,
   error,
@@ -31,6 +32,7 @@ export function DaySheet({
   records: RecordItem[];
   urges: UrgeItem[];
   weight: number | undefined;
+  holdLabel?: string;
   initialForm: FormState;
   saving: boolean;
   error: string;
@@ -60,6 +62,7 @@ export function DaySheet({
           <button type="button" aria-label="その日のシートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>×</button>
         </div>
         <div className="overflow-y-auto px-5 pb-2">
+          {holdLabel && <p className="my-2 rounded-xl bg-[var(--hold-panel)] px-3 py-2 text-sm font-bold">{holdLabel}</p>}
           {dayItems.length > 0 ? (
             <>
               <TimelineList items={dayItems} onEdit={onEdit} onEditUrge={onEditUrge} />

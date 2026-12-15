@@ -1,4 +1,5 @@
 import type { Mood } from "../mascot/types";
+import { useOtomo } from "../otomo/OtomoProvider";
 import { Guide } from "./Guide";
 import { card, secondaryButton, type Setup } from "./model";
 import { questionFor, type Choice, type Preferences, type Step } from "./surveyFlow";
@@ -14,7 +15,8 @@ export function Survey({ step, setup, preferences, welcome, mood, onChoice, onBa
   onClose: () => void;
   onReview?: () => void;
 }) {
-  const { prompt, choices } = questionFor(step, setup, preferences);
+  const { items, loading, failed, reload } = useOtomo();
+  const { prompt, choices } = questionFor(step, setup, preferences, items);
   return (
     <section className={card} aria-label="ととのいサポートの相談">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -25,13 +27,22 @@ export function Survey({ step, setup, preferences, welcome, mood, onChoice, onBa
         {welcome && <p className="mb-1 text-[var(--dim)]">{welcome}</p>}
         <p className="font-bold">{prompt}</p>
       </Guide>
+      {step === "inspiration" && (loading || failed) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--dim)]">
+          <p role="status">{loading ? "おともを読み込んでいます…" : "おともを読み込めませんでした。"}</p>
+          {failed && <button type="button" className={secondaryButton} onClick={() => void reload()}>もう一度読み込む</button>}
+        </div>
+      )}
       <div className="mt-4 grid gap-2">
         {choices.map((choice) => (
-          <button key={choice.label} type="button" aria-pressed={choice.selected}
+          <button key={choice.id ?? choice.label} type="button" aria-pressed={choice.selected}
             className={"w-full rounded-2xl px-4 py-3 text-left text-sm font-bold " + (choice.selected
               ? "bg-[var(--mint-soft)] ring-2 ring-[var(--mint)]"
               : "bg-[var(--surface-soft)]")}
-            onClick={() => onChoice(choice)}>{choice.label}</button>
+            onClick={() => onChoice(choice)}>
+            {choice.label}
+            {choice.suggestion && <span className="mt-0.5 block text-xs font-normal text-[var(--dim)]">{choice.suggestion}</span>}
+          </button>
         ))}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">

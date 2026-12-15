@@ -1,10 +1,11 @@
 import type { api, ApiResponse } from "../api";
 import { localInputValue } from "../records/dates";
-import { INSPIRATION_LABELS } from "../records/labels";
+import { otomoLabel } from "../otomo/model";
 import type { SessionSetup } from "../../../server/src/support/types";
 
 export type SupportData = ApiResponse<typeof api, "listSupport">;
 export type Hold = SupportData["holds"][number];
+export const visibleHoldEnd = (hold: Hold) => Math.min(hold.deadline, hold.endedAt ?? Infinity, hold.firstRecordAt ?? Infinity);
 export type Session = SupportData["sessions"][number];
 export type Setup = SessionSetup;
 
@@ -43,6 +44,6 @@ export function setupSummary(setup: Setup) {
   return [
     setup.partner === "self" ? "ひとり" : setup.partner === "partner" ? "相手と" : null,
     setup.method,
-    setup.inspiration ? INSPIRATION_LABELS[setup.inspiration] : null,
+    otomoLabel(setup),
   ].filter(Boolean).join(" × ");
 }

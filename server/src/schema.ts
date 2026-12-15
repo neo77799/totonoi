@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { INSPIRATIONS } from "./record-inspiration";
+import type { OtomoItem } from "./otomo";
 import type { PlanSetup, SessionSetup } from "./support/types";
 
 export const supportHolds = sqliteTable("support_holds", {
@@ -22,6 +23,8 @@ export const records = sqliteTable("records", {
   occurredAt: integer("occurred_at", { mode: "timestamp_ms" }).notNull(),
   method: text("method"),
   inspiration: text("inspiration", { enum: INSPIRATIONS }),
+  otomoId: text("otomo_id"),
+  otomoLabel: text("otomo_label"),
   partner: text("partner", { enum: ["self", "partner"] }),
   amount: integer("amount"),
   pleasure: integer("pleasure"),
@@ -60,6 +63,12 @@ export const urges = sqliteTable("urges", {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),
+});
+
+export const otomoSettings = sqliteTable("otomo_settings", {
+  dataset: text("dataset", { enum: ["prod", "test"] }).primaryKey(),
+  revision: integer("revision").notNull(),
+  items: text("items", { mode: "json" }).$type<OtomoItem[]>().notNull(),
 });
 
 export const meta = sqliteTable("meta", {

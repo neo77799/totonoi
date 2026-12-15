@@ -45,15 +45,15 @@ export async function recordImpact(
   db: SupportDatabase, dataset: Dataset, occurredAt: number | null, before: Record | undefined, now: number,
 ) {
   if (occurredAt != null && occurredAt === before?.occurredAt.getTime()) {
-    return { holdId: before.supportHoldId, hold: undefined, token: null, message: null, blocked: false };
+    return { holdId: before.supportHoldId, hold: undefined, token: null, message: null, blocked: false, kind: null };
   }
   const hold = occurredAt == null ? undefined : await findHold(db, dataset, occurredAt);
   if (hold && occurredAt != null && occurredAt > now) {
-    return { holdId: hold.id, hold, token: null, message: "この日時はおあずけ期間中です。実際にととのってから記録してください。", blocked: true };
+    return { holdId: hold.id, hold, token: null, message: "この日時はおあずけ期間中です。実際にととのってから記録してください。", blocked: true, kind: null };
   }
   const previous = before?.supportHoldId ?? null;
   const holdId = hold?.id ?? null;
-  if (holdId === previous) return { holdId, hold, token: null, message: null, blocked: false };
+  if (holdId === previous) return { holdId, hold, token: null, message: null, blocked: false, kind: null };
 
   const [previousHold] = previous == null ? [] : await db.select().from(supportHolds)
     .where(and(eq(supportHolds.id, previous), eq(supportHolds.dataset, dataset))).limit(1);
@@ -65,13 +65,15 @@ export async function recordImpact(
     hold ? hold.deadline <= now : false,
   ]);
   let message = "記録を変更すると、前のおあずけ期間の結果が見直されます。";
+  let kind: "current" | "achieved" | "previous" = "previous";
   if (hold) {
-    const consequence = hold.deadline <= now && !existing && (hold.endedAt == null || hold.endedAt === hold.deadline)
-      ? "達成済みのおあずけが「失敗」に変わります。"
+    const achieved = hold.deadline <= now && !existing && (hold.endedAt == null || hold.endedAt === hold.deadline);
+    kind = achieved ? "achieved" : "current";
+    const consequence = achieved ? "達成済みのおあずけが「失敗」に変わります。"
       : "おあずけ期間に含まれます。登録すると結果は「失敗」になります。";
     message = previousHold ? consequence + " 前のおあずけの結果も見直されます。" : consequence;
   }
-  return { holdId, hold, token, message, blocked: false };
+  return { holdId, hold, token, message, blocked: false, kind };
 }
 
 export type RecordImpact = Awaited<ReturnType<typeof recordImpact>>;
@@ -94,7 +96,7 @@ export async function recordEndsHold(db: SupportDatabase, impact: RecordImpact, 
 }
 
 export async function undoHoldRecord(db: SupportDatabase, record: Record, now: number) {
-  if (record.supportHoldId == null) return;
+  if (record.supportHoldId == null) return null;
   const [hold] = await db.select().from(supportHolds).where(and(
     eq(supportHolds.id, record.supportHoldId), eq(supportHolds.dataset, record.dataset),
   )).limit(1);
@@ -120,4 +122,5 @@ export async function undoHoldRecord(db: SupportDatabase, record: Record, now: n
     undoRecordId: null,
     undoUntil: null,
   }).where(eq(supportHolds.id, hold.id));
+  return !remaining && hold.deadline > now ? hold.deadline : null;
 }
