@@ -1,0 +1,20 @@
+import type { api, ApiResponse } from "../api";
+
+export type Data = ApiResponse<typeof api, "listAll">;
+export type Mode = Parameters<typeof api.listAll>[0]["dataset"];
+export type RecordItem = Data["records"][number];
+export type UrgeItem = Data["urges"][number];
+export type WeightItem = Data["weights"][number];
+
+export type FormState = {
+  id: number | null;
+  datetime: string;
+  method: string;
+  partner: RecordItem["partner"];
+  amount: number | null;
+  pleasure: number | null;
+  memo: string;
+  weight: string;
+};
+
+export type UrgeFormState = { id: number | null; datetime: string; showDatetime: boolean };

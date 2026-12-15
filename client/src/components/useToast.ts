@@ -1,0 +1,16 @@
+import { useRef, useState } from "react";
+import type { RecordItem, UrgeItem } from "../records/types";
+
+export type Toast = { id: number; message: string; record?: RecordItem; urge?: UrgeItem };
+
+export function useToast() {
+  const [toast, setToast] = useState<Toast | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+  const showToast = (message: string, record?: RecordItem, urge?: UrgeItem) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), message, record, urge });
+    toastTimer.current = window.setTimeout(() => setToast(null), record || urge ? 12000 : 5000);
+  };
+
+  return { toast, showToast, dismissToast: () => setToast(null) };
+}

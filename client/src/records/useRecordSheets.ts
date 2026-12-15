@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { dateKey, localInputValue } from "./dates";
+import type { FormState, RecordItem, UrgeFormState, UrgeItem } from "./types";
+
+export function useRecordSheets(weightByDate: Map<string, number>) {
+  const [sheet, setSheet] = useState<{ title: string; subtitle?: string; form: FormState; key: number } | null>(null);
+  const [urgeSheet, setUrgeSheet] = useState<{ form: UrgeFormState; key: number } | null>(null);
+  const [urgeError, setUrgeError] = useState("");
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
+  const [weightError, setWeightError] = useState("");
+  const [sheetError, setSheetError] = useState("");
+
+  const openSheet = (title: string, form: FormState, subtitle?: string) => {
+    setSheetError("");
+    setSheet({ title, subtitle, form, key: Date.now() });
+  };
+  const formFromRecord = (r: RecordItem): FormState => ({
+    id: r.id,
+    datetime: localInputValue(new Date(r.occurredAt)),
+    method: r.method ?? "",
+    partner: r.partner ?? "self",
+    amount: r.amount,
+    pleasure: r.pleasure,
+    memo: r.memo ?? "",
+    weight: weightByDate.get(dateKey(new Date(r.occurredAt)))?.toString() ?? "",
+  });
+  const blankForm = (datetime: string): FormState => ({
+    id: null,
+    datetime,
+    method: "",
+    partner: "self",
+    amount: null,
+    pleasure: null,
+    memo: "",
+    weight: weightByDate.get(datetime.slice(0, 10))?.toString() ?? "",
+  });
+  const editRecord = (r: RecordItem) => openSheet("記録を編集", formFromRecord(r));
+
+  const openUrgeSheet = (form: UrgeFormState) => {
+    setUrgeError("");
+    setUrgeSheet({ form, key: Date.now() });
+  };
+  const editUrge = (u: UrgeItem) =>
+    openUrgeSheet({ id: u.id, datetime: localInputValue(new Date(u.occurredAt)), showDatetime: true });
+
+  const openWeightSheet = () => {
+    setWeightError("");
+    setWeightSheetOpen(true);
+  };
+
+  return {
+    sheet, urgeSheet, weightSheetOpen, sheetError, urgeError, weightError,
+    setSheetError, setUrgeError, setWeightError,
+    openSheet, openUrgeSheet, openWeightSheet, formFromRecord, blankForm, editRecord, editUrge,
+    closeRecord: () => setSheet(null),
+    closeUrge: () => setUrgeSheet(null),
+    closeWeight: () => setWeightSheetOpen(false),
+  };
+}

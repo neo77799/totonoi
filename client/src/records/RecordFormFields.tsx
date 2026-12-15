@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { RankPicker } from "../components/ranks";
+import { FIELDS } from "./action-fields";
+import { localInputValue } from "./dates";
+import { ALL_METHODS, METHODS_PARTNER, METHODS_SELF } from "./labels";
+import type { FormState } from "./types";
+
+/* 記録フォームの入力部品（編集シートと、その日のシートで共通） */
+export function RecordFormFields({
+  form,
+  set,
+  idPrefix,
+}: {
+  form: FormState;
+  set: (patch: Partial<FormState>) => void;
+  idPrefix: string;
+}) {
+  const hasDetails =
+    (form.method !== "" && !ALL_METHODS.includes(form.method)) ||
+    form.amount != null ||
+    form.pleasure != null ||
+    form.weight.trim() !== "" ||
+    form.memo.trim() !== "";
+  const [detailsOpen, setDetailsOpen] = useState(hasDetails);
+  const isFuture = form.datetime > localInputValue(new Date());
+  return (
+    <>
+      <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-datetime`}>いつ</label>
+      <input
+        id={`${idPrefix}-datetime`}
+        aria-label="いつ"
+        type="datetime-local"
+        className="mb-2 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+        value={form.datetime}
+        onChange={(e) => set({ datetime: e.target.value })}
+      />
+      {isFuture && (
+        <p role="alert" className="mb-3 rounded-2xl bg-[var(--test-bg)] px-3 py-2 text-sm font-bold text-[var(--test-text)]">
+          未来の日時になっています。保存前に確認をお願いします。
+        </p>
+      )}
+
+      <p className="mb-1 text-sm font-bold">だれと</p>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["self", "じぶんで"],
+            ["partner", "あいてと"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={form.partner === value}
+            className={`rounded-2xl py-3 text-sm font-bold transition ${
+              form.partner === value
+                ? "bg-[var(--mint)] text-white"
+                : "bg-[var(--mint-soft)] text-[var(--text)]"
+            }`}
+            onClick={() => {
+              const next = form.partner === value ? null : value;
+              const nextMethods = next === "partner" ? METHODS_PARTNER : METHODS_SELF;
+              const method =
+                ALL_METHODS.includes(form.method) && !nextMethods.includes(form.method) ? "" : form.method;
+              set({ partner: next, method });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <p className="mb-1 text-sm font-bold">どうやって</p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {(form.partner === "partner" ? METHODS_PARTNER : METHODS_SELF).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={form.method === m}
+            className={`rounded-full px-5 py-2.5 text-sm font-bold transition ${
+              form.method === m
+                ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                : "bg-[var(--surface-soft)] text-[var(--text)]"
+            }`}
+            onClick={() => set({ method: form.method === m ? "" : m })}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        aria-expanded={detailsOpen}
+        className="mb-3 flex w-full items-center justify-between rounded-2xl bg-[var(--surface-soft)] px-4 py-3 text-sm font-bold"
+        onClick={() => setDetailsOpen((o) => !o)}
+      >
+        <span>詳細（そのほか・量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
+        <span aria-hidden="true">{detailsOpen ? "▴" : "▾"}</span>
+      </button>
+      {detailsOpen && (
+        <div className="mb-2">
+          <input
+            aria-label="どうやって（そのほか・自由入力）"
+            placeholder="そのほか（自由に書いてもOK）"
+            {...FIELDS.addRecord.method}
+            className="mb-4 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+            value={ALL_METHODS.includes(form.method) ? "" : form.method}
+            onChange={(e) => set({ method: e.target.value })}
+          />
+          <div className="mb-4 space-y-2 rounded-2xl bg-[var(--surface-soft)] p-3">
+            <RankPicker label="量" kind="drop" value={form.amount} onChange={(v) => set({ amount: v })} />
+            <RankPicker label="気持ちよさ" kind="heart" value={form.pleasure} onChange={(v) => set({ pleasure: v })} />
+          </div>
+          <div className="mb-2 grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-weight`}>体重（kg）</label>
+              <input
+                id={`${idPrefix}-weight`}
+                aria-label="体重（kg）"
+                type="number"
+                inputMode="decimal"
+                {...FIELDS.addRecord.weightKg}
+                step="0.1"
+                placeholder="任意"
+                className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+                value={form.weight}
+                onChange={(e) => set({ weight: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-memo`}>ひとこと</label>
+              <input
+                id={`${idPrefix}-memo`}
+                aria-label="ひとこと"
+                type="text"
+                {...FIELDS.addRecord.memo}
+                placeholder="任意"
+                className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+                value={form.memo}
+                onChange={(e) => set({ memo: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,130 @@
+import { FlameIcon, ScaleIcon } from "../components/markers";
+import { Totomaru } from "../mascot/Totomaru";
+import type { Mood } from "../mascot/types";
+import { dateKey, fmtShortDate } from "../records/dates";
+import { buildTimeline } from "../records/timeline";
+import { TimelineList } from "../records/TimelineList";
+import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
+import type { Stats } from "../stats/calculateStats";
+
+export function HomeScreen({
+  today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping,
+  onNextMessage, onStamp, onAddUrge, onAddWeight, editRecord, editUrge,
+}: {
+  today: string;
+  records: RecordItem[];
+  urges: UrgeItem[];
+  stats: Stats;
+  todayWeight: number | undefined;
+  previousWeight: WeightItem | null;
+  mood: Mood;
+  message: string;
+  stamping: boolean;
+  onNextMessage: () => void;
+  onStamp: () => void;
+  onAddUrge: () => void;
+  onAddWeight: () => void;
+  editRecord: (record: RecordItem) => void;
+  editUrge: (urge: UrgeItem) => void;
+}) {
+  const timeline = buildTimeline(records, urges);
+  const todayItems = timeline.filter((i) => dateKey(new Date(i.at)) === today);
+  /* 最近の記録は今日分を除いて重複させない */
+  const recentItems = timeline.filter((i) => dateKey(new Date(i.at)) < today).slice(0, 5);
+
+  return (
+    <>
+      <section className="pt-3">
+        <div className="flex items-end gap-2">
+          <div className="h-24 w-24 shrink-0 sm:h-32 sm:w-32">
+            <Totomaru mood={mood} />
+          </div>
+          <button
+            type="button"
+            aria-label="ととまるのひとことを変える"
+            className="relative mb-3 flex-1 rounded-3xl bg-[var(--surface)] p-3.5 text-left shadow-sm transition active:scale-[0.99]"
+            onClick={onNextMessage}
+          >
+            <span className="absolute -left-2 bottom-6 h-4 w-4 rotate-45 bg-[var(--surface)]" aria-hidden="true" />
+            <span className="relative block text-[15px] leading-relaxed font-bold">{message}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          disabled={stamping}
+          onClick={onStamp}
+          className="w-full rounded-full bg-[var(--accent)] py-4 text-xl font-bold text-[var(--on-accent)] shadow-md transition active:scale-[0.98] disabled:opacity-60"
+        >
+          {stamping ? "記録中…" : stats.todayCount > 0 ? "＋ もう1回ととのった" : "いまととのった"}
+        </button>
+        <p className="mt-2 text-center text-sm text-[var(--dim)]">1タップで記録できます。詳細はあとから任意で。</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onAddUrge}
+            className="flex flex-col items-center gap-0.5 rounded-3xl bg-[var(--flame-soft)] px-2 py-3 shadow-sm transition active:scale-[0.98]"
+          >
+            <FlameIcon size={24} />
+            <span className="text-[15px] font-bold whitespace-nowrap text-[var(--flame-deep)]">今ソワソワしてる</span>
+            <span className="text-[11px] font-bold text-[var(--dim)]">
+              {stats.todayUrgeCount > 0
+                ? `今日${stats.todayUrgeCount}回・最新Lv${stats.todayUrgeLevel}`
+                : "タップで度合いを選ぶ"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onAddWeight}
+            className="flex flex-col items-center gap-0.5 rounded-3xl bg-[var(--mint-soft)] px-2 py-3 shadow-sm transition active:scale-[0.98]"
+          >
+            <ScaleIcon size={24} />
+            <span className="text-[15px] font-bold whitespace-nowrap text-[var(--mint-deep)]">体重を記録</span>
+            <span className="text-[11px] font-bold text-[var(--dim)]">
+              {todayWeight != null
+                ? `今日 ${todayWeight}kg`
+                : previousWeight
+                  ? `前回 ${previousWeight.kg}kg（${fmtShortDate(previousWeight.date)}）`
+                  : "タップで入力"}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section aria-label="リズムのまとめ" className="mt-5 grid grid-cols-2 gap-2">
+        {[
+          { label: "今月", value: `${stats.monthCount}`, unit: "回" },
+          {
+            label: "前回から",
+            value: stats.sinceLast == null ? "—" : stats.sinceLast === 0 ? "今日" : `${stats.sinceLast}`,
+            unit: stats.sinceLast != null && stats.sinceLast > 0 ? "日" : "",
+          },
+        ].map((tile) => (
+          <div key={tile.label} className="rounded-3xl bg-[var(--surface)] px-2 py-3 text-center shadow-sm">
+            <p className="text-xs font-bold text-[var(--dim)]">{tile.label}</p>
+            <p className="mt-0.5 text-xl leading-tight font-bold">
+              {tile.value}
+              <span className="ml-0.5 text-xs font-bold text-[var(--dim)]">{tile.unit}</span>
+            </p>
+          </div>
+        ))}
+      </section>
+
+      <section aria-label="今日の記録" className="mt-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
+        <h2 className="mb-1 font-bold">今日の記録</h2>
+        {todayItems.length === 0 ? (
+          <p className="py-2 text-sm text-[var(--dim)]">まだ記録はありません。気が向いたときに、ゆるっとどうぞ。</p>
+        ) : (
+          <TimelineList items={todayItems} onEdit={editRecord} onEditUrge={editUrge} />
+        )}
+      </section>
+
+      {recentItems.length > 0 && (
+        <section aria-label="最近の記録" className="mt-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
+          <h2 className="mb-1 font-bold">最近の記録<span className="ml-2 text-xs font-bold text-[var(--dim)]">今日より前</span></h2>
+          <TimelineList items={recentItems} showDate onEdit={editRecord} onEditUrge={editUrge} />
+        </section>
+      )}
+    </>
+  );
+}

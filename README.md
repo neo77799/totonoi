@@ -15,8 +15,8 @@
 
 ## 構成
 
-- `client/` — React クライアント（`client/src/App.tsx` が中心）
-- `server/` — サーバーアクション（`server/src/actions.ts`、`server/src/schema.ts`）
+- `client/` — React クライアント。`client/src/App.tsx` で各画面とシートを組み立て、記録と通信は `records/`、集計とグラフは `stats/`、ととまるの表示と文言は `mascot/` に配置
+- `server/` — サーバーアクションは `server/src/actions.ts`、DB 定義は `server/src/schema.ts`。体重の保存処理は `weights.ts`、検証用サンプルの投入は `test-data/seed.ts`
 - `drizzle/` — DB マイグレーション
 - `space.json` / `package.json` / `bunfig.toml` / `tsconfig.base.json` — スペース設定
 - `AGENTS.md` / `DATA-PLAN.md` — ビルド時のメモ

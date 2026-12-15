@@ -1,0 +1,36 @@
+import { RankDots } from "../components/ranks";
+import { dateKey, fmtDate, fmtTime } from "./dates";
+import type { RecordItem } from "./types";
+
+/* ---------- 記録の1行 ---------- */
+export function RecordRow({
+  record,
+  showDate,
+  onEdit,
+}: {
+  record: RecordItem;
+  showDate?: boolean;
+  onEdit: (r: RecordItem) => void;
+}) {
+  const key = dateKey(new Date(record.occurredAt));
+  return (
+    <button
+      type="button"
+      className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left"
+      aria-label={`${showDate ? `${fmtDate(key)} ` : ""}${fmtTime(record.occurredAt)}の記録を編集`}
+      onClick={() => onEdit(record)}
+    >
+      {showDate && <span className="font-bold">{fmtDate(key)}</span>}
+      <span className={showDate ? "text-sm text-[var(--dim)]" : "text-base font-bold"}>{fmtTime(record.occurredAt)}</span>
+      {record.method && <span className="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs font-bold">{record.method}</span>}
+      {record.partner && (
+        <span className="rounded-full bg-[var(--mint-soft)] px-2.5 py-0.5 text-xs font-bold">
+          {record.partner === "self" ? "じぶんで" : "あいてと"}
+        </span>
+      )}
+      <RankDots value={record.amount} kind="drop" />
+      <RankDots value={record.pleasure} kind="heart" />
+      {record.memo && <span className="w-full text-sm text-[var(--dim)]">{record.memo}</span>}
+    </button>
+  );
+}
