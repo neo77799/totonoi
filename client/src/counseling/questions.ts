@@ -27,12 +27,3 @@ export const emptyCounselingAnswers: CounselingAnswers = {
 export function counselingAnswerLabel(question: Question, value: number | null) {
   return value == null ? "未回答" : question.labels[value - 1] ?? "未回答";
 }
-
-export function counselingReply(answers: CounselingAnswers) {
-  if ((answers.fatigue ?? 0) >= 4 || (answers.sleep ?? 5) <= 2 || (answers.condition ?? 5) <= 2) {
-    return "今日はからだを休める時間があってもよさそう。ひと息ついてから決めてもいいよ。";
-  }
-  if ((answers.urge ?? 0) >= 4) return "ほてほてが強いんだね。まず少し待ってみてもいいし、このあとどうしたいか一緒に考えようか。";
-  if ((answers.mood ?? 5) <= 2) return "気分が沈んでるって教えてくれたね。このあとは、楽にできそうなことをひとつ選んでみる？";
-  return "ここまで教えてくれてありがとう。今日はこのまま閉じても、もう少し一緒に考えてもいいよ。";
-}

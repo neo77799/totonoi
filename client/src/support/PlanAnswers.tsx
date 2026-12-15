@@ -1,5 +1,6 @@
 import { currentOtomo, otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
+import { COMPANION_LABELS } from "../records/companion/model";
 import { type Setup } from "./model";
 import { paceLabels, type Preferences, type Step } from "./surveyFlow";
 
@@ -14,6 +15,7 @@ export function PlanAnswers({ setup, preferences, onEdit }: {
     ["mood", "今日の気分", preferences.pace ? paceLabels[preferences.pace] : ""],
     ["time", "時間の目安", preferences.minutes ? `${preferences.minutes}分くらい` : ""],
     ["partner", "だれと", setup.partner === "self" ? "ひとり" : setup.partner === "partner" ? "相手と" : ""],
+    ["companion", "相手の区分", setup.companionKind ? COMPANION_LABELS[setup.companionKind] : ""],
     ["method", "方法", setup.method ?? ""],
     ["inspiration", "おとも", otomo ? `${otomo.name}${otomo.hidden ? "（非表示）" : ""}` : otomoLabel(setup)],
     ["energy", "カチカチ度", setup.energy?.toString() ?? ""],
@@ -21,7 +23,8 @@ export function PlanAnswers({ setup, preferences, onEdit }: {
   ];
   return (
     <dl className="grid gap-1.5">
-      {rows.filter(([step]) => step !== "method" || setup.partner || setup.method).map(([step, label, value]) => (
+      {rows.filter(([step]) => (step !== "method" || setup.partner || setup.method) &&
+        (step !== "companion" || setup.partner === "partner")).map(([step, label, value]) => (
         <div key={step} className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-soft)] px-3 py-1.5 text-sm">
           <dt className="shrink-0 text-[var(--dim)]">{label}</dt>
           <dd className="min-w-0 text-right">

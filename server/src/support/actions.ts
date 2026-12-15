@@ -1,6 +1,7 @@
 import { defineAction, z } from "@hatch/space-sdk";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { getOtomoLabel } from "../otomo-settings";
+import { companionKindField, shopDetailsField } from "../record-companion-validation";
 import { supportPlans, supportSessions } from "../schema";
 import { database } from "./database";
 import { activeHold, DAY_MS, startHold } from "./holds";
@@ -77,7 +78,18 @@ export const supportActions = {
     response: ok,
     async handler(ctx, args) {
       await database(ctx).transaction(async (tx) => {
-        const setup = { ...args.setup, otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null };
+        const previous = args.setup.partner === "partner" && args.setup.companionKind === undefined
+          ? (await tx.select({ setup: supportPlans.setup }).from(supportPlans).where(and(
+            eq(supportPlans.dataset, args.dataset), eq(supportPlans.id, args.id),
+          )).limit(1))[0]
+          : undefined;
+        const setup = {
+          ...args.setup,
+          companionKind: args.setup.partner === "partner"
+            ? args.setup.companionKind === undefined ? previous?.setup.companionKind ?? null : args.setup.companionKind
+            : null,
+          otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null,
+        };
         const updatedAt = Date.now();
         const [saved] = await tx.insert(supportPlans).values({ ...args, setup, updatedAt })
           .onConflictDoUpdate({
@@ -115,7 +127,11 @@ export const supportActions = {
         if (pending.length > 0) throw new Error("進行中の計測か、保存前の計測があります。");
         const now = Date.now();
         if (await activeHold(tx, args.dataset, now)) throw new Error("おあずけ期間が終わってから計測できます。");
-        const setup = { ...args.setup, otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null };
+        const setup = {
+          ...args.setup,
+          companionKind: args.setup.partner === "partner" ? args.setup.companionKind ?? null : null,
+          otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null,
+        };
         await tx.insert(supportSessions).values({ ...args, setup, state: "running", startedAt: now });
       });
       ctx.invalidateQueries();
@@ -157,6 +173,9 @@ export const supportActions = {
     request: sessionId.extend({
       choice: z.enum(["record", "measurement"]),
       occurredAt: z.string().optional(),
+      partner: planSetup.shape.partner.optional(),
+      companionKind: companionKindField,
+      shopDetails: shopDetailsField,
       amount: rank.nullable().optional(),
       pleasure: rank.nullable().optional(),
       memo: z.string().trim().max(200).optional(),
@@ -172,8 +191,10 @@ export const supportActions = {
         const result = args.choice === "record" ? await writeRecord(tx, {
           dataset: args.dataset,
           occurredAt: args.occurredAt ?? new Date(session.stoppedAt).toISOString(),
-          partner: session.setup.partner,
-          method: session.setup.method,
+          partner: args.partner === undefined ? session.setup.partner : args.partner,
+          companionKind: args.companionKind === undefined ? session.setup.companionKind : args.companionKind,
+          shopDetails: args.shopDetails,
+          method: args.partner === undefined || args.partner === session.setup.partner ? session.setup.method : null,
           inspiration: session.setup.inspiration,
           otomoId: session.setup.otomoId,
           amount: args.amount,

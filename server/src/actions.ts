@@ -1,6 +1,8 @@
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { and, asc, eq } from "drizzle-orm";
 import { counselingActions } from "./counseling/actions";
+import { COMPANION_KINDS } from "./record-companion";
+import { companionKindField, shopDetailsField, shopDetailsSchema } from "./record-companion-validation";
 import { INSPIRATIONS } from "./record-inspiration";
 import { otomoActions } from "./otomo-settings";
 import * as schema from "./schema";
@@ -22,6 +24,8 @@ const recordFields = {
   inspiration: inspirationEnum.nullable().optional(),
   otomoId: otomoId.nullable().optional(),
   partner: z.enum(["self", "partner"]).nullable().optional(),
+  companionKind: companionKindField,
+  shopDetails: shopDetailsField,
   amount: rank,
   pleasure: rank,
   memo: z.string().trim().max(200).nullable().optional(),
@@ -38,6 +42,8 @@ const recordOut = z.object({
   otomoId: otomoId.nullable().optional(),
   otomoLabel: z.string().max(40).nullable().optional(),
   partner: z.enum(["self", "partner"]).nullable(),
+  companionKind: z.enum(COMPANION_KINDS).nullable(),
+  shopDetails: shopDetailsSchema.nullable(),
   amount: z.number().nullable(),
   pleasure: z.number().nullable(),
   memo: z.string().nullable(),
@@ -56,6 +62,8 @@ const toOut = (r: RecordRow): z.infer<typeof recordOut> => ({
   otomoId: r.otomoId,
   otomoLabel: r.otomoLabel,
   partner: r.partner,
+  companionKind: r.companionKind,
+  shopDetails: r.shopDetails,
   amount: r.amount,
   pleasure: r.pleasure,
   memo: r.memo,

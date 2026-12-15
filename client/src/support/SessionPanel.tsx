@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { FutureConfirm } from "../components/FutureConfirm";
 import { RankPicker } from "../components/ranks";
+import { CompanionChoices, PartnerChoices } from "../records/companion/CompanionChoices";
+import type { CompanionKind, ShopDetails } from "../records/companion/model";
+import { ShopDetailsFields } from "../records/companion/ShopDetailsFields";
 import { localInputValue, toOccurredAt } from "../records/dates";
 import { useDialogue, type Scene } from "./dialogue";
 import { card, duration, field, primaryButton, secondaryButton, setupSummary, type Session } from "./model";
@@ -13,6 +16,9 @@ export type SessionSave = {
   amount?: number | null;
   pleasure?: number | null;
   memo?: string;
+  partner?: Session["setup"]["partner"];
+  companionKind?: CompanionKind | null;
+  shopDetails?: ShopDetails | null;
 };
 
 export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, onBack }: {
@@ -32,6 +38,9 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
   const [amount, setAmount] = useState<number | null>(null);
   const [pleasure, setPleasure] = useState<number | null>(null);
   const [memo, setMemo] = useState("");
+  const [partner, setPartner] = useState(session.setup.partner);
+  const [companionKind, setCompanionKind] = useState<CompanionKind | null>(session.setup.companionKind ?? null);
+  const [shopDetails, setShopDetails] = useState<ShopDetails | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [futureOk, setFutureOk] = useState(false);
   const running = session.state === "running";
@@ -88,6 +97,15 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
             <RankPicker label="量" kind="drop" value={amount} onChange={setAmount} />
             <RankPicker label="気持ちよさ" kind="heart" value={pleasure} onChange={setPleasure} />
           </div>
+          <p className="text-sm font-bold">だれと</p>
+          <PartnerChoices value={partner} onChange={(next) => {
+            setPartner(next);
+            if (next !== "partner") setCompanionKind(null);
+          }} />
+          {partner === "partner" && <CompanionChoices value={companionKind} onChange={setCompanionKind} />}
+          {partner === "partner" && companionKind === "shop" && (
+            <ShopDetailsFields value={shopDetails} onChange={setShopDetails} />
+          )}
           <label className="text-sm font-bold">
             ひとこと
             <input type="text" maxLength={200} className={"mt-1 " + field} value={memo} onChange={(event) => setMemo(event.target.value)} />
@@ -98,6 +116,9 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
               choice: "record",
               occurredAt: datetime && datetime !== controlledTime ? toOccurredAt(datetime) : new Date(end).toISOString(),
               amount, pleasure, memo,
+              partner: partner === session.setup.partner ? undefined : partner,
+              companionKind: partner === "partner" ? companionKind : null,
+              shopDetails: partner === "partner" && companionKind === "shop" ? shopDetails : null,
             })}>
             ととのいとして保存
           </button>

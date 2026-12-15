@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { COMPANION_KINDS, type ShopDetails } from "./record-companion";
 import { INSPIRATIONS } from "./record-inspiration";
 import type { OtomoItem } from "./otomo";
 import type { PlanSetup, SessionSetup } from "./support/types";
@@ -30,6 +31,8 @@ export const records = sqliteTable("records", {
   otomoId: text("otomo_id"),
   otomoLabel: text("otomo_label"),
   partner: text("partner", { enum: ["self", "partner"] }),
+  companionKind: text("companion_kind", { enum: COMPANION_KINDS }),
+  shopDetails: text("shop_details", { mode: "json" }).$type<ShopDetails>(),
   amount: integer("amount"),
   pleasure: integer("pleasure"),
   memo: text("memo"),

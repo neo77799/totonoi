@@ -14,6 +14,8 @@ import { useHoldOutcome } from "./home/useHoldOutcome";
 import { useTotomaru } from "./mascot/useTotomaru";
 import { OtomoProvider } from "./otomo/OtomoProvider";
 import { dateKey, localInputValue, tokyoParts } from "./records/dates";
+import { HistorySheet } from "./records/history/HistorySheet";
+import { ShopHistoryProvider } from "./records/companion/ShopHistoryProvider";
 import { DaySheet } from "./records/sheets/DaySheet";
 import { RecordSheet } from "./records/sheets/RecordSheet";
 import { UrgeSheet } from "./records/sheets/UrgeSheet";
@@ -38,7 +40,9 @@ export function App() {
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
   const [tab, setTab] = useState<Tab>("home");
   const [openHold, setOpenHold] = useState(false);
-  const [restOpen, setRestOpen] = useState(false);
+  const [rest, setRest] = useState<{ onFinished?: () => void }>();
+  const restOpen = rest != null;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
@@ -55,7 +59,7 @@ export function App() {
   }, [hidden, dismiss]);
 
   useEffect(() => {
-    if (hidden || holdMessage) setRestOpen(false);
+    if (hidden || holdMessage) setRest(undefined);
   }, [hidden, holdMessage]);
 
   const today = dateKey(new Date());
@@ -83,7 +87,8 @@ export function App() {
     dismiss();
     clearReaction();
     setPausedSurvey(undefined);
-    setRestOpen(false);
+    setRest(undefined);
+    setHistoryOpen(false);
     setMode(m);
     setSelected(today);
     closeDay();
@@ -114,6 +119,7 @@ export function App() {
 
   return (
     <OtomoProvider mode={effectiveMode}>
+    <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <div inert={hidden || holdMessage != null || restOpen}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
@@ -132,7 +138,7 @@ export function App() {
           <RecordsStatus loading={query.isPending || mode === null} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
           {tab === "home" && !ready && activeHold && (
-            <RestEntry hold={activeHold} offset={timeOffset} onOpen={() => setRestOpen(true)} />
+            <RestEntry hold={activeHold} offset={timeOffset} onOpen={() => setRest({})} />
           )}
           {tab === "home" && ready && (
             <HomeScreen
@@ -150,7 +156,7 @@ export function App() {
               outcome={outcome}
               onDismissOutcome={dismissOutcome}
               onOpenHold={openHoldDetails}
-              onOpenRest={() => setRestOpen(true)}
+              onOpenRest={() => setRest({})}
               onNextMessage={nextMessage}
               onStamp={() => stamp.mutate(crypto.randomUUID())}
               onAddUrge={recordUrgeNow}
@@ -163,7 +169,7 @@ export function App() {
           {tab === "support" && mode !== null && (
             support.data ? (
               <SupportScreen key={effectiveMode} mode={effectiveMode} data={support.data} offset={support.data.offset}
-                openHold={openHold} onOpenRest={() => setRestOpen(true)}
+                openHold={openHold} onOpenRest={(onFinished) => setRest({ onFinished })}
                 records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -185,6 +191,7 @@ export function App() {
               onToday={goToToday}
               onMoveMonth={moveMonth}
               onSelect={openDay}
+              onOpenHistory={() => setHistoryOpen(true)}
             />
           )}
 
@@ -196,7 +203,7 @@ export function App() {
           )}
         </main>
 
-        <BottomTabs tab={tab} onChange={(next) => { setOpenHold(false); setTab(next); }} />
+        <BottomTabs tab={tab} onChange={(next) => { setOpenHold(false); setHistoryOpen(false); setTab(next); }} />
 
         {toast && (
           <ToastNotice
@@ -252,6 +259,11 @@ export function App() {
           />
         )}
 
+        {tab === "calendar" && historyOpen && (
+          <HistorySheet key={effectiveMode} records={records} today={today} active={!sheet}
+            onSelect={editRecord} onClose={() => setHistoryOpen(false)} />
+        )}
+
         {sheet && (
           <RecordSheet
             key={sheet.key}
@@ -293,13 +305,15 @@ export function App() {
           />
         )}
       </div>
-      {restOpen && !hidden && !holdMessage && (
-        <RestSheet onClose={() => setRestOpen(false)} onHide={() => setHidden(true)}
-          onRecord={mode == null ? undefined : () => { setRestOpen(false); recordUrgeNow(); }} />
+      {rest && !hidden && !holdMessage && (
+        <RestSheet onClose={() => setRest(undefined)} onHide={() => setHidden(true)}
+          onFinished={rest.onFinished && (() => { setRest(undefined); rest.onFinished?.(); })}
+          onRecord={mode == null || rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
       )}
       {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
       {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
+    </ShopHistoryProvider>
     </OtomoProvider>
   );
 }

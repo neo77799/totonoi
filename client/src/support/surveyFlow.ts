@@ -1,9 +1,10 @@
 import type { Mood } from "../mascot/types";
 import { currentOtomo, otomoLabel, type OtomoItem } from "../otomo/model";
+import { COMPANION_KINDS, COMPANION_LABELS } from "../records/companion/model";
 import { METHODS_PARTNER, METHODS_SELF, URGE_LABELS } from "../records/labels";
 import type { Setup } from "./model";
 
-export type Step = "mood" | "time" | "unsure" | "partner" | "method" | "inspiration" | "energy" | "urge";
+export type Step = "mood" | "time" | "unsure" | "partner" | "companion" | "method" | "inspiration" | "energy" | "urge";
 export type Preferences = { pace: "slow" | "short" | "unsure" | "any" | null; minutes: number | null };
 export type PausedSurvey = { setup: Setup; preferences: Preferences; planId?: string };
 export const emptyPreferences: Preferences = { pace: null, minutes: null };
@@ -61,11 +62,25 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
       return { prompt: "今日はひとり？ 相手と？", choices: [
         ...(["self", "partner"] as const).map((partner): Choice => ({
           label: partner === "self" ? "ひとり" : "相手と",
-          setup: { partner, method: methodsFor(partner).includes(setup.method ?? "") ? setup.method : null },
+          setup: {
+            partner,
+            companionKind: partner === "partner" ? setup.companionKind : null,
+            method: methodsFor(partner).includes(setup.method ?? "") ? setup.method : null,
+          },
           selected: setup.partner === partner,
+          next: partner === "partner" ? "companion" : "method",
           reply: partner === "self" ? "ひとりの時間にするんだね。" : "ふたりで過ごす予定なんだね。",
         })),
-        { ...skip({ partner: null, method: null }), next: "inspiration" },
+        { ...skip({ partner: null, companionKind: null, method: null }), next: "inspiration" },
+      ] };
+    case "companion":
+      return { prompt: "お相手はどんな人？", choices: [
+        ...COMPANION_KINDS.map((companionKind) => ({
+          label: COMPANION_LABELS[companionKind],
+          setup: { companionKind },
+          selected: setup.companionKind === companionKind,
+        })),
+        skip({ companionKind: null }),
       ] };
     case "method":
       return { prompt: "どうやってととのう予定？", choices: [
@@ -106,5 +121,5 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
 }
 
 export const followingStep: Partial<Record<Step, Step>> = {
-  time: "partner", partner: "method", method: "inspiration", inspiration: "energy", energy: "urge",
+  time: "partner", companion: "method", method: "inspiration", inspiration: "energy", energy: "urge",
 };

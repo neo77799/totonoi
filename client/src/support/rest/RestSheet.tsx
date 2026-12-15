@@ -4,15 +4,17 @@ import { primaryButton, secondaryButton } from "../model";
 
 const REST_MS = 60_000;
 
-export function RestSheet({ onClose, onRecord, onHide }: {
+export function RestSheet({ onClose, onRecord, onHide, onFinished }: {
   onClose: () => void;
   onRecord: (() => void) | undefined;
   onHide: () => void;
+  onFinished?: () => void;
 }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const clock = useRef<HTMLParagraphElement>(null);
+  const finishReported = useRef(false);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(60);
   const running = deadline != null && seconds > 0;
@@ -38,6 +40,12 @@ export function RestSheet({ onClose, onRecord, onHide }: {
   }, [running, finished]);
 
   useEffect(() => {
+    if (!finished || !onFinished || finishReported.current) return;
+    finishReported.current = true;
+    onFinished();
+  }, [finished, onFinished]);
+
+  useEffect(() => {
     if (deadline == null) return;
     const timer = window.setInterval(() => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -48,6 +56,7 @@ export function RestSheet({ onClose, onRecord, onHide }: {
   }, [deadline]);
 
   const start = () => {
+    finishReported.current = false;
     setSeconds(60);
     setDeadline(Date.now() + REST_MS);
   };

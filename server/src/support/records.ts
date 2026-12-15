@@ -17,6 +17,8 @@ type Fields = {
   occurredAt: string;
   method?: Record["method"];
   partner?: Record["partner"];
+  companionKind?: Record["companionKind"];
+  shopDetails?: Record["shopDetails"];
   amount?: Record["amount"];
   pleasure?: Record["pleasure"];
   memo?: Record["memo"];
@@ -43,10 +45,19 @@ export async function writeRecord(
   const otomoId = args.otomoId === undefined ? before?.otomoId ?? null : args.otomoId;
   const otomoLabel = otomoId == null ? null : otomoId === before?.otomoId && before.otomoLabel != null
     ? before.otomoLabel : await getOtomoLabel(db, args.dataset, otomoId);
+  // The previous form omits companion details when modifying older fields.
+  const partner = args.partner === undefined && before?.companionKind != null ? before.partner : args.partner ?? null;
+  const requestedCompanion = args.companionKind === undefined ? before?.companionKind : args.companionKind;
+  const companionKind = partner === "partner" ? requestedCompanion ?? null : null;
+  const suppliedDetails = args.shopDetails === undefined ? before?.shopDetails : args.shopDetails;
+  const shopDetails = companionKind === "shop" && suppliedDetails &&
+    Object.values(suppliedDetails).some((value) => value != null && value !== "") ? suppliedDetails : null;
   const values = {
     occurredAt,
     method: args.method || null,
-    partner: args.partner ?? null,
+    partner,
+    companionKind,
+    shopDetails,
     amount: args.amount ?? null,
     pleasure: args.pleasure ?? null,
     memo: args.memo || null,

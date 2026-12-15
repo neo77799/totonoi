@@ -3,6 +3,8 @@ import { RankPicker } from "../components/ranks";
 import { otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
 import { FIELDS } from "./action-fields";
+import { CompanionChoices, PartnerChoices } from "./companion/CompanionChoices";
+import { ShopDetailsFields } from "./companion/ShopDetailsFields";
 import { localInputValue } from "./dates";
 import { ALL_METHODS, METHODS_PARTNER, METHODS_SELF } from "./labels";
 import type { FormState } from "./types";
@@ -49,33 +51,16 @@ export function RecordFormFields({
       )}
 
       <p className="mb-1 text-sm font-bold">だれと</p>
-      <div className="mb-4 grid grid-cols-2 gap-2">
-        {(
-          [
-            ["self", "じぶんで"],
-            ["partner", "あいてと"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={form.partner === value}
-            className={`rounded-2xl py-3 text-sm font-bold transition ${
-              form.partner === value
-                ? "bg-[var(--mint)] text-white"
-                : "bg-[var(--mint-soft)] text-[var(--text)]"
-            }`}
-            onClick={() => {
-              const next = form.partner === value ? null : value;
-              const nextMethods = next === "partner" ? METHODS_PARTNER : METHODS_SELF;
-              const method =
-                ALL_METHODS.includes(form.method) && !nextMethods.includes(form.method) ? "" : form.method;
-              set({ partner: next, method });
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mb-4 space-y-3">
+        <PartnerChoices value={form.partner} onChange={(partner) => {
+          const nextMethods = partner === "partner" ? METHODS_PARTNER : METHODS_SELF;
+          const method = ALL_METHODS.includes(form.method) && !nextMethods.includes(form.method) ? "" : form.method;
+          set({ partner, method, companionKind: partner === "partner" ? form.companionKind : null });
+        }} />
+        {form.partner === "partner" && <CompanionChoices value={form.companionKind} onChange={(companionKind) => set({ companionKind })} />}
+        {form.partner === "partner" && form.companionKind === "shop" && (
+          <ShopDetailsFields value={form.shopDetails} onChange={(shopDetails) => set({ shopDetails })} />
+        )}
       </div>
 
       <p className="mb-1 text-sm font-bold">どうやって</p>

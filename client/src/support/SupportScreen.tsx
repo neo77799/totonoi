@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { CounselingScreen } from "../counseling/CounselingScreen";
+import type { CounselingHandoff } from "../counseling/recommendation";
 import type { Mood } from "../mascot/types";
 import { currentOtomo, otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
@@ -37,7 +38,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   invalidate: () => Promise<void>;
   confirm: ConfirmHoldImpact;
   onHoldStarted: () => void;
-  onOpenRest: () => void;
+  onOpenRest: (onComplete: () => void) => void;
 }) {
   const { items: otomoItems } = useOtomo();
   const pending = data.sessions.find((session) => session.state !== "saved");
@@ -54,6 +55,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   const [greeting, setGreeting] = useState<ReturnType<typeof checkIn>>();
   const [reviewReply, setReviewReply] = useState<Dialogue>();
   const [reviewGuidance, setReviewGuidance] = useState<Dialogue>();
+  const [counselingInput, setCounselingInput] = useState<Pick<CounselingHandoff, "urge" | "rechecked">>();
   const [paused, setPaused] = useState(false);
   const [resumed, setResumed] = useState(false);
   const [planName, setPlanName] = useState("");
@@ -96,7 +98,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
     setView(to);
   }
 
-  function edit(setup: Setup, id?: string) {
+  function edit(setup: Setup, id?: string, handoff?: CounselingHandoff) {
     const enteredAt = Date.now() + offset;
     const visit = checkIn(records, enteredAt);
     const { count, days } = visitHistory(records ?? [], enteredAt);
@@ -106,17 +108,18 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
     setPlanName(setup.planName ?? "");
     setNaming(false);
     setDeleting(false);
-    setPreferences(emptyPreferences);
+    setPreferences(handoff?.recommendation.preferences ?? emptyPreferences);
+    setCounselingInput(handoff && { urge: handoff.urge, rechecked: handoff.rechecked });
     setGreeting(visit);
-    setReviewReply(undefined);
-    setReviewGuidance(id ? pickDialogue(currentOtomo(setup, otomoItems)?.hidden ? "reviewHiddenOtomo" : "reviewSavedPlan", { days })
+    setReviewReply(handoff && { text: handoff.recommendation.reason, mood: "normal" });
+    setReviewGuidance(handoff ? undefined : id ? pickDialogue(selectedOtomo?.hidden ? "reviewHiddenOtomo" : "reviewSavedPlan", { days })
       : pickDialogue(reviewScene(count, days), { days }));
     setPaused(false);
     onPause();
     setTurn({ step: "mood", text: visit.text, mood: visit.mood });
     setTrail([]);
     setSurveyOrigin("new");
-    move(id ? "review" : "survey");
+    move(id || handoff ? "review" : "survey");
   }
 
   function openSupport() {
@@ -124,6 +127,9 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       setResumed(true);
       move("session");
     } else if (pausedSurvey) {
+      setCounselingInput(undefined);
+      setReviewReply(undefined);
+      setReviewGuidance(undefined);
       setSetup(pausedSurvey.setup);
       setPreferences(pausedSurvey.preferences);
       setPlanId(pausedSurvey.planId);
@@ -134,6 +140,11 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       move("review");
     } else if (data.plans.length === 0) edit(emptySetup);
     else move("plans");
+  }
+
+  function openCounselingPlan(handoff: CounselingHandoff) {
+    if (pending || pausedSurvey) { openSupport(); return; }
+    edit({ ...emptySetup, urge: handoff.urge, otomoId: handoff.otomoId ?? null }, undefined, handoff);
   }
 
   function reviewStep(step: Step, single = true) {
@@ -170,7 +181,8 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       return;
     }
     const next = choice.next ?? followingStep[turn.step] ?? "review";
-    const keepAsking = (turn.step === "mood" && (next === "time" || next === "unsure")) || turn.step === "unsure";
+    const keepAsking = (turn.step === "mood" && (next === "time" || next === "unsure")) || turn.step === "unsure"
+      || (turn.step === "partner" && next === "companion");
     const otomoOnly = turn.step === "inspiration" && trail.at(-1)?.step === "unsure";
     const otomo = currentOtomo(updated, otomoItems);
     const otomoReply = turn.step === "inspiration" || next === "energy"
@@ -243,7 +255,9 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       )}
 
       {view === "counseling" && (
-        <CounselingScreen mode={mode} onClose={() => move("home")} onOpenRest={onOpenRest} onSupport={openSupport} />
+        <CounselingScreen mode={mode} onClose={() => move("home")} onOpenRest={onOpenRest} onSupport={openCounselingPlan}
+          resumeLabel={pending?.state === "running" ? "進行中の計測に戻る" : pending ? "保存前の計測に戻る"
+            : pausedSurvey ? "準備中のプランに戻る" : undefined} onResume={openSupport} />
       )}
 
       {view === "hold" && (
@@ -311,6 +325,12 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
           </Guide>
           <div className="my-4">
             {setup.planName && <h2 className="text-lg font-bold">{setup.planName}</h2>}
+            {counselingInput && (
+              <p className="mb-2 text-sm text-[var(--dim)]">
+                相談をもとに今回のプランに仮設定しました。
+                {setup.urge != null && setup.urge === counselingInput.urge && ` ほてほて度は${counselingInput.rechecked ? "休憩・準備のあとの" : "相談時の"}回答です。`}
+              </p>
+            )}
             <PlanAnswers setup={setup} preferences={preferences} onEdit={reviewStep} />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -333,8 +353,8 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
                 onClick={() => {
                   const id = planId ?? crypto.randomUUID();
                   const name = planName.trim();
-                  const { partner, method, inspiration, otomoId } = setup;
-                  void run(() => api.saveSupportPlan({ dataset: mode, id, name, setup: { partner, method, inspiration, otomoId } }),
+                  const { partner, companionKind, method, inspiration, otomoId } = setup;
+                  void run(() => api.saveSupportPlan({ dataset: mode, id, name, setup: { partner, companionKind, method, inspiration, otomoId } }),
                     () => {
                       const savedSetup = { ...setup, planName: name };
                       setPlanId(id);

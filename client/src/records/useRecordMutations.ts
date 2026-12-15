@@ -112,6 +112,8 @@ export function useRecordMutations({
         inspiration: f.inspiration,
         otomoId: f.otomoId,
         partner: f.partner,
+        companionKind: f.partner === "partner" ? f.companionKind ?? null : null,
+        shopDetails: f.partner === "partner" && f.companionKind === "shop" ? f.shopDetails ?? null : null,
         amount: f.amount,
         pleasure: f.pleasure,
         memo: f.memo.trim() || null,

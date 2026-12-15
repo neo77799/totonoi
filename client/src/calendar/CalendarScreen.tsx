@@ -13,7 +13,7 @@ function HoldFailureMark({ onDay = false }: { onDay?: boolean }) {
 }
 
 export function CalendarScreen({
-  today, selected, monthCursor, calendarCells, byDate, urgesByDate, weightByDate, holds, offset, onToday, onMoveMonth, onSelect,
+  today, selected, monthCursor, calendarCells, byDate, urgesByDate, weightByDate, holds, offset, onToday, onMoveMonth, onSelect, onOpenHistory,
 }: {
   today: string;
   selected: string;
@@ -27,6 +27,7 @@ export function CalendarScreen({
   onToday: () => void;
   onMoveMonth: (delta: number) => void;
   onSelect: (key: string) => void;
+  onOpenHistory: () => void;
 }) {
   const now = useClock(offset, holds.some((hold) => hold.status === "active"));
   const dayHolds = calendarCells.map((key) => key ? holdsOnDay(key, holds) : []);
@@ -123,6 +124,10 @@ export function CalendarScreen({
         })}
       </div>
       <p className="mt-3 text-center text-sm text-[var(--dim)]">日付をタップすると、そのまま記録できます。</p>
+      <button type="button" onClick={onOpenHistory}
+        className="mt-3 min-h-11 w-full rounded-full bg-[var(--surface-soft)] px-4 text-sm font-bold">
+        履歴を探す
+      </button>
       <ul aria-label="マークの意味" className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-bold text-[var(--dim)]">
         <li className="flex items-center gap-1"><CrayonHeart count={2} onAccent={false} />ととのった日（多いほど重なる）</li>
         <li className="flex items-center gap-1"><FlameIcon size={17} />ほてほてした日</li>
