@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { allowsOtomo } from "../../../server/src/record-companion";
 import { api } from "../api";
 import { CounselingScreen } from "../counseling/CounselingScreen";
 import type { CounselingHandoff } from "../counseling/recommendation";
@@ -11,7 +12,7 @@ import { entranceDialogue, otomoDialogue, pickDialogue, praiseDialogue, reviewSc
 import { Guide } from "./Guide";
 import { HoldPanel } from "./HoldPanel";
 import {
-  card, emptySetup, field, primaryButton, remaining, secondaryButton, setupSummary,
+  card, emptySetup, field, primaryButton, remaining, secondaryButton, setupSummary, setupWithApplicableOtomo,
   type Setup, type SupportData,
 } from "./model";
 import { PlanAnswers } from "./PlanAnswers";
@@ -98,10 +99,11 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
     setView(to);
   }
 
-  function edit(setup: Setup, id?: string, handoff?: CounselingHandoff) {
+  function edit(initialSetup: Setup, id?: string, handoff?: CounselingHandoff) {
     const enteredAt = Date.now() + offset;
     const visit = checkIn(records, enteredAt);
     const { count, days } = visitHistory(records ?? [], enteredAt);
+    const setup = setupWithApplicableOtomo(initialSetup);
     const selectedOtomo = currentOtomo(setup, otomoItems);
     setSetup(selectedOtomo ? { ...setup, otomoLabel: selectedOtomo.name } : setup);
     setPlanId(id);
@@ -130,7 +132,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       setCounselingInput(undefined);
       setReviewReply(undefined);
       setReviewGuidance(undefined);
-      setSetup(pausedSurvey.setup);
+      setSetup(setupWithApplicableOtomo(pausedSurvey.setup));
       setPreferences(pausedSurvey.preferences);
       setPlanId(pausedSurvey.planId);
       setGreeting(checkIn(records, Date.now() + offset));
@@ -164,7 +166,7 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
   }
 
   function answerSurvey(choice: Choice) {
-    const updated = { ...setup, ...choice.setup };
+    const updated = setupWithApplicableOtomo({ ...setup, ...choice.setup });
     const fallback = { text: choice.reply ?? "", mood: choice.mood ?? "normal" } as const;
     setSetup(updated);
     setPreferences({ ...preferences, ...choice.preferences });
@@ -180,12 +182,12 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       review(fallback, true);
       return;
     }
-    const next = choice.next ?? followingStep[turn.step] ?? "review";
+    const next = choice.next ?? followingStep(turn.step, updated);
     const keepAsking = (turn.step === "mood" && (next === "time" || next === "unsure")) || turn.step === "unsure"
       || (turn.step === "partner" && next === "companion");
     const otomoOnly = turn.step === "inspiration" && trail.at(-1)?.step === "unsure";
     const otomo = currentOtomo(updated, otomoItems);
-    const otomoReply = turn.step === "inspiration" || next === "energy"
+    const otomoReply = allowsOtomo(updated.partner) && (turn.step === "inspiration" || next === "energy")
       ? otomoDialogue(otomo?.reaction, otomo?.name ?? otomoLabel(updated)) : undefined;
     if (next === "review" || otomoOnly || (surveyOrigin === "single" && !keepAsking)) {
       const acknowledgement = otomoReply?.text.match(/^.*?[。！？]/)?.[0];

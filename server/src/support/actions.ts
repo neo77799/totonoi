@@ -1,13 +1,14 @@
 import { defineAction, z } from "@hatch/space-sdk";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { getOtomoLabel } from "../otomo-settings";
+import { allowsOtomo, emptyOtomo } from "../record-companion";
 import { companionKindField, shopDetailsField } from "../record-companion-validation";
 import { supportPlans, supportSessions } from "../schema";
-import { database } from "./database";
+import { database, type SupportDatabase } from "./database";
 import { activeHold, DAY_MS, startHold } from "./holds";
 import { claimHoldOutcome, readSupportHolds } from "./outcomes";
 import { writeRecord } from "./records";
-import { dataset, id, planSetup, rank, sessionSetup } from "./types";
+import { dataset, id, planSetup, rank, sessionSetup, type Dataset, type PlanSetup } from "./types";
 
 const ok = z.object({ ok: z.boolean() });
 const outcomeKind = z.enum(["achieved", "failed"]);
@@ -25,6 +26,11 @@ const sessionOut = z.object({
 const planOut = z.object({ id: z.string(), name: z.string(), setup: planSetup });
 const sessionId = z.object({ dataset, id });
 const holdDuration = z.union([z.literal(1), z.literal(3), z.literal(7)]);
+
+async function setupOtomo(db: SupportDatabase, mode: Dataset, setup: PlanSetup) {
+  if (!allowsOtomo(setup.partner)) return emptyOtomo;
+  return { otomoLabel: setup.otomoId ? await getOtomoLabel(db, mode, setup.otomoId) : null };
+}
 
 export const supportActions = {
   listSupport: defineAction({
@@ -88,7 +94,7 @@ export const supportActions = {
           companionKind: args.setup.partner === "partner"
             ? args.setup.companionKind === undefined ? previous?.setup.companionKind ?? null : args.setup.companionKind
             : null,
-          otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null,
+          ...await setupOtomo(tx, args.dataset, args.setup),
         };
         const updatedAt = Date.now();
         const [saved] = await tx.insert(supportPlans).values({ ...args, setup, updatedAt })
@@ -130,7 +136,7 @@ export const supportActions = {
         const setup = {
           ...args.setup,
           companionKind: args.setup.partner === "partner" ? args.setup.companionKind ?? null : null,
-          otomoLabel: args.setup.otomoId ? await getOtomoLabel(tx, args.dataset, args.setup.otomoId) : null,
+          ...await setupOtomo(tx, args.dataset, args.setup),
         };
         await tx.insert(supportSessions).values({ ...args, setup, state: "running", startedAt: now });
       });
@@ -188,21 +194,22 @@ export const supportActions = {
         const [session] = await tx.select().from(supportSessions).where(where).limit(1);
         if (session?.state === "saved") return;
         if (!session || session.state !== "stopped" || session.stoppedAt == null) throw new Error("計測を止めてから保存してください。");
+        const setup = allowsOtomo(session.setup.partner) ? session.setup : { ...session.setup, ...emptyOtomo };
         const result = args.choice === "record" ? await writeRecord(tx, {
           dataset: args.dataset,
           occurredAt: args.occurredAt ?? new Date(session.stoppedAt).toISOString(),
-          partner: args.partner === undefined ? session.setup.partner : args.partner,
-          companionKind: args.companionKind === undefined ? session.setup.companionKind : args.companionKind,
+          partner: args.partner === undefined ? setup.partner : args.partner,
+          companionKind: args.companionKind === undefined ? setup.companionKind : args.companionKind,
           shopDetails: args.shopDetails,
-          method: args.partner === undefined || args.partner === session.setup.partner ? session.setup.method : null,
-          inspiration: session.setup.inspiration,
-          otomoId: session.setup.otomoId,
+          method: args.partner === undefined || args.partner === setup.partner ? setup.method : null,
+          inspiration: setup.inspiration,
+          otomoId: setup.otomoId,
           amount: args.amount,
           pleasure: args.pleasure,
           memo: args.memo,
           holdToken: args.holdToken,
         }, Date.now()) : null;
-        await tx.update(supportSessions).set({ state: "saved", recordId: result?.record.id ?? null }).where(where);
+        await tx.update(supportSessions).set({ state: "saved", recordId: result?.record.id ?? null, setup }).where(where);
       });
       ctx.invalidateQueries();
       return { ok: true };

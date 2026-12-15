@@ -1,3 +1,4 @@
+import { allowsOtomo, emptyOtomo } from "../../../server/src/record-companion";
 import type { api, ApiResponse } from "../api";
 import { COMPANION_LABELS } from "../records/companion/model";
 import { localInputValue } from "../records/dates";
@@ -13,6 +14,10 @@ export type Setup = SessionSetup;
 export const emptySetup: Setup = {
   partner: null, companionKind: null, method: null, inspiration: null, planName: null, energy: null, urge: null,
 };
+
+export function setupWithApplicableOtomo(setup: Setup): Setup {
+  return allowsOtomo(setup.partner) ? setup : { ...setup, ...emptyOtomo };
+}
 
 export const primaryButton = "rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--on-accent)] transition active:scale-[0.98] disabled:opacity-50";
 export const secondaryButton = "rounded-full bg-[var(--surface-soft)] px-4 py-2.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";

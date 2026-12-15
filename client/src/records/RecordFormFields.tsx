@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { allowsOtomo, emptyOtomo } from "../../../server/src/record-companion";
 import { RankPicker } from "../components/ranks";
 import { otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
@@ -20,13 +21,14 @@ export function RecordFormFields({
   idPrefix: string;
 }) {
   const { items, loading, failed } = useOtomo();
+  const showOtomo = allowsOtomo(form.partner);
   const visible = items.filter((item) => !item.hidden);
   const currentLabel = otomoLabel(form);
   const currentValue = form.otomoId && visible.some((item) => item.id === form.otomoId && item.name === currentLabel)
     ? form.otomoId : currentLabel ? "saved" : "";
   const hasDetails =
     (form.method !== "" && !ALL_METHODS.includes(form.method)) ||
-    currentLabel !== "" ||
+    (showOtomo && currentLabel !== "") ||
     form.amount != null ||
     form.pleasure != null ||
     form.weight.trim() !== "" ||
@@ -55,7 +57,10 @@ export function RecordFormFields({
         <PartnerChoices value={form.partner} onChange={(partner) => {
           const nextMethods = partner === "partner" ? METHODS_PARTNER : METHODS_SELF;
           const method = ALL_METHODS.includes(form.method) && !nextMethods.includes(form.method) ? "" : form.method;
-          set({ partner, method, companionKind: partner === "partner" ? form.companionKind : null });
+          set({
+            partner, method, companionKind: partner === "partner" ? form.companionKind : null,
+            ...(!allowsOtomo(partner) && showOtomo ? emptyOtomo : {}),
+          });
         }} />
         {form.partner === "partner" && <CompanionChoices value={form.companionKind} onChange={(companionKind) => set({ companionKind })} />}
         {form.partner === "partner" && form.companionKind === "shop" && (
@@ -88,7 +93,7 @@ export function RecordFormFields({
         className="mb-3 flex w-full items-center justify-between rounded-2xl bg-[var(--surface-soft)] px-4 py-3 text-sm font-bold"
         onClick={() => setDetailsOpen((o) => !o)}
       >
-        <span>詳細（そのほか・おとも・量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
+        <span>詳細（そのほか・{showOtomo && "おとも・"}量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
         <span aria-hidden="true">{detailsOpen ? "▴" : "▾"}</span>
       </button>
       {detailsOpen && (
@@ -101,21 +106,25 @@ export function RecordFormFields({
             value={ALL_METHODS.includes(form.method) ? "" : form.method}
             onChange={(e) => set({ method: e.target.value })}
           />
-          <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-inspiration`}>おとも</label>
-          <select
-            id={`${idPrefix}-inspiration`}
-            className="mb-4 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
-            value={currentValue}
-            disabled={loading || failed}
-            onChange={({ currentTarget }) => {
-              const item = visible.find(({ id }) => id === currentTarget.value);
-              set({ inspiration: null, otomoId: item?.id ?? null, otomoLabel: item?.name ?? null });
-            }}
-          >
-            <option value="">{loading ? "読み込み中…" : failed ? "おともを読み込めませんでした" : "選択なし"}</option>
-            {currentValue === "saved" && <option value="saved" disabled>{currentLabel}（保存時）</option>}
-            {visible.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          {showOtomo && (
+            <>
+              <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-inspiration`}>おとも</label>
+              <select
+                id={`${idPrefix}-inspiration`}
+                className="mb-4 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+                value={currentValue}
+                disabled={loading || failed}
+                onChange={({ currentTarget }) => {
+                  const item = visible.find(({ id }) => id === currentTarget.value);
+                  set({ ...emptyOtomo, otomoId: item?.id ?? null, otomoLabel: item?.name ?? null });
+                }}
+              >
+                <option value="">{loading ? "読み込み中…" : failed ? "おともを読み込めませんでした" : "選択なし"}</option>
+                {currentValue === "saved" && <option value="saved" disabled>{currentLabel}（保存時）</option>}
+                {visible.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </>
+          )}
           <div className="mb-4 space-y-2 rounded-2xl bg-[var(--surface-soft)] p-3">
             <RankPicker label="量" kind="drop" value={form.amount} onChange={(v) => set({ amount: v })} />
             <RankPicker label="気持ちよさ" kind="heart" value={form.pleasure} onChange={(v) => set({ pleasure: v })} />

@@ -11,11 +11,13 @@ export function TotonoiReview({ records, range }: { records: RecordItem[]; range
   const pleasure = recordPoints(records, "pleasure");
   const groups = otomoCounts(records);
   const max = Math.max(0, ...groups.map((group) => group.total));
+  const otomoTotal = groups.reduce((total, group) => total + group.total, 0);
+  const otomoEntered = groups.reduce((total, group) => total + (group.entered ? group.total : 0), 0);
   return (
     <section aria-label="ととのいの振り返り" className="mt-4 grid gap-4">
       <RankTimeline title="量の推移" points={amount} total={records.length} range={range} color="var(--drop)" />
       <RankTimeline title="気持ちよさの推移" points={pleasure} total={records.length} range={range} color="var(--accent-deep)" />
-      <ChartCard title="おとも別の記録" description={`おともを入力 ${records.filter((record) => record.otomoId || record.inspiration).length}件 / 全 ${records.length}件`}
+      <ChartCard title="おとも別の記録" description={`おともを入力 ${otomoEntered}件 / 対象 ${otomoTotal}件`}
         table={groups.length ? { columns: ["おとも（記録時の名前）", "回数", "量の入力", "気持ちよさの入力"], rows: groups.map((group) => [
           [...group.labels].map(([label, count]) => group.labels.size > 1 ? `${label}（${count}回）` : label).join("、"),
           group.total, group.amountCount, group.pleasureCount,
@@ -37,7 +39,7 @@ export function TotonoiReview({ records, range }: { records: RecordItem[]; range
               </li>
             ))}
           </ul>
-        ) : <p className="py-5 text-sm text-[var(--dim)]">この期間にととのいの記録はありません。</p>}
+        ) : <p className="py-5 text-sm text-[var(--dim)]">この期間におとも集計の対象になる記録はありません。</p>}
       </ChartCard>
     </section>
   );

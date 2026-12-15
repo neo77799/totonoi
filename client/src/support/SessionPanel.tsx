@@ -6,7 +6,7 @@ import type { CompanionKind, ShopDetails } from "../records/companion/model";
 import { ShopDetailsFields } from "../records/companion/ShopDetailsFields";
 import { localInputValue, toOccurredAt } from "../records/dates";
 import { useDialogue, type Scene } from "./dialogue";
-import { card, duration, field, primaryButton, secondaryButton, setupSummary, type Session } from "./model";
+import { card, duration, field, primaryButton, secondaryButton, setupSummary, setupWithApplicableOtomo, type Session } from "./model";
 import { Guide } from "./Guide";
 
 export type SessionCommand = "cooldownStart" | "cooldownEnd" | "stop" | "discard";
@@ -54,6 +54,10 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
       : session.cooldownMs > 0 ? "cooldownEnd" : "timerStart";
   const dialogue = useDialogue(scene);
   const future = datetime != null && datetime > localInputValue(new Date());
+  const displayedSetup = setupWithApplicableOtomo({
+    ...setupWithApplicableOtomo(session.setup), partner, companionKind,
+    method: partner === session.setup.partner ? session.setup.method : null,
+  });
 
   return (
     <section className={card}>
@@ -68,7 +72,7 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
           : "おつかれさま。ととのいとして残す？ 時間だけ残す？")}
       </Guide>
       <div className="my-5 text-center">
-        <p className="text-xs font-bold text-[var(--dim)]">{session.setup.planName ?? (setupSummary(session.setup) || "タイマー")}</p>
+        <p className="text-xs font-bold text-[var(--dim)]">{session.setup.planName ?? (setupSummary(displayedSetup) || "タイマー")}</p>
         <p aria-label="全体の計測時間" className="my-1 text-4xl font-bold tabular-nums">{duration(total)}</p>
         <p className="text-sm text-[var(--dim)]">うちクールダウン <span className="tabular-nums">{duration(cooldown)}</span></p>
       </div>

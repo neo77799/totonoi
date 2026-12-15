@@ -1,3 +1,4 @@
+import { allowsOtomo } from "../../../server/src/record-companion";
 import { currentOtomo, otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
 import { COMPANION_LABELS } from "../records/companion/model";
@@ -24,7 +25,8 @@ export function PlanAnswers({ setup, preferences, onEdit }: {
   return (
     <dl className="grid gap-1.5">
       {rows.filter(([step]) => (step !== "method" || setup.partner || setup.method) &&
-        (step !== "companion" || setup.partner === "partner")).map(([step, label, value]) => (
+        (step !== "companion" || setup.partner === "partner") &&
+        (step !== "inspiration" || allowsOtomo(setup.partner))).map(([step, label, value]) => (
         <div key={step} className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--surface-soft)] px-3 py-1.5 text-sm">
           <dt className="shrink-0 text-[var(--dim)]">{label}</dt>
           <dd className="min-w-0 text-right">

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { records, supportSessions } from "../schema";
 import { getOtomoLabel } from "../otomo-settings";
+import { allowsOtomo, emptyOtomo } from "../record-companion";
 import type { SupportDatabase } from "./database";
 import { cancelFailureNotice, findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
 import type { Dataset } from "./types";
@@ -26,6 +27,20 @@ type Fields = {
   otomoId?: Record["otomoId"];
 };
 
+async function recordOtomo(db: SupportDatabase, args: Fields & { dataset: Dataset }, partner: Record["partner"], before: Record | undefined) {
+  if (!allowsOtomo(partner)) {
+    // Older records keep the original snapshot when edited with the same partner category.
+    if (!before || allowsOtomo(before.partner)) return emptyOtomo;
+    const { inspiration, otomoId, otomoLabel } = before;
+    return { inspiration, otomoId, otomoLabel };
+  }
+
+  const otomoId = args.otomoId === undefined ? before?.otomoId ?? null : args.otomoId;
+  const otomoLabel = otomoId == null ? null : otomoId === before?.otomoId && before.otomoLabel != null
+    ? before.otomoLabel : await getOtomoLabel(db, args.dataset, otomoId);
+  return { inspiration: otomoId != null ? null : args.inspiration, otomoId, otomoLabel };
+}
+
 export async function writeRecord(
   db: SupportDatabase,
   args: Fields & { dataset: Dataset; id?: number; requestKey?: string; holdToken?: string; home?: boolean },
@@ -42,11 +57,8 @@ export async function writeRecord(
   const occurredAt = args.home ? new Date(now) : parseDate(args.occurredAt);
   const impact = await recordImpact(db, args.dataset, occurredAt.getTime(), before, now);
   verifyImpact(impact, args.holdToken, args.home);
-  const otomoId = args.otomoId === undefined ? before?.otomoId ?? null : args.otomoId;
-  const otomoLabel = otomoId == null ? null : otomoId === before?.otomoId && before.otomoLabel != null
-    ? before.otomoLabel : await getOtomoLabel(db, args.dataset, otomoId);
-  // The previous form omits companion details when modifying older fields.
-  const partner = args.partner === undefined && before?.companionKind != null ? before.partner : args.partner ?? null;
+  // Earlier callers can omit partner fields when editing a detail.
+  const partner = args.partner === undefined && before?.partner === "partner" ? before.partner : args.partner ?? null;
   const requestedCompanion = args.companionKind === undefined ? before?.companionKind : args.companionKind;
   const companionKind = partner === "partner" ? requestedCompanion ?? null : null;
   const suppliedDetails = args.shopDetails === undefined ? before?.shopDetails : args.shopDetails;
@@ -61,9 +73,7 @@ export async function writeRecord(
     amount: args.amount ?? null,
     pleasure: args.pleasure ?? null,
     memo: args.memo || null,
-    inspiration: otomoId != null ? null : args.inspiration,
-    otomoId,
-    otomoLabel,
+    ...await recordOtomo(db, args, partner, before),
     supportHoldId: impact.holdId,
   };
 

@@ -1,3 +1,4 @@
+import { allowsOtomo } from "../../../server/src/record-companion";
 import { otomoLabel } from "../otomo/model";
 import type { RecordItem } from "../records/types";
 import { isHoldActive } from "../calendar/holdPeriods";
@@ -25,6 +26,7 @@ export function recordPoints(records: readonly RecordItem[], field: "amount" | "
 type OtomoCount = {
   key: string;
   name: string;
+  entered: boolean;
   total: number;
   amountCount: number;
   pleasureCount: number;
@@ -35,10 +37,13 @@ type OtomoCount = {
 export function otomoCounts(records: readonly RecordItem[]) {
   const groups = new Map<string, OtomoCount>();
   for (const record of records) {
-    const key = record.otomoId ? `otomo:${record.otomoId}` : `legacy:${record.inspiration ?? "none"}`;
-    const label = otomoLabel(record) || "未入力";
+    const savedLabel = otomoLabel(record);
+    const entered = Boolean(record.otomoId || savedLabel);
+    if (!allowsOtomo(record.partner) && !entered) continue;
+    const key = record.otomoId ? `otomo:${record.otomoId}` : `legacy:${record.inspiration ?? (savedLabel || "none")}`;
+    const label = savedLabel || "未入力";
     const time = Date.parse(record.occurredAt);
-    const group = groups.get(key) ?? { key, name: label, total: 0, amountCount: 0, pleasureCount: 0, labels: new Map(), latest: time };
+    const group = groups.get(key) ?? { key, name: label, entered, total: 0, amountCount: 0, pleasureCount: 0, labels: new Map(), latest: time };
     if (time >= group.latest) {
       group.name = label;
       group.latest = time;

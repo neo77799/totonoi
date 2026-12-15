@@ -4,6 +4,12 @@ export const SHOP_CATEGORIES = ["pinsaro", "soap", "delivery", "massage", "mens_
 export type CompanionKind = (typeof COMPANION_KINDS)[number];
 export type ShopCategory = (typeof SHOP_CATEGORIES)[number];
 
+export function allowsOtomo(partner: "self" | "partner" | null | undefined) {
+  return partner !== "partner";
+}
+
+export const emptyOtomo = { inspiration: null, otomoId: null, otomoLabel: null } as const;
+
 export const COMPANION_LABELS = {
   partner: "パートナー",
   friend: "おともだち",

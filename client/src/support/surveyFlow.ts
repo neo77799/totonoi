@@ -1,3 +1,4 @@
+import { allowsOtomo, emptyOtomo } from "../../../server/src/record-companion";
 import type { Mood } from "../mascot/types";
 import { currentOtomo, otomoLabel, type OtomoItem } from "../otomo/model";
 import { COMPANION_KINDS, COMPANION_LABELS } from "../records/companion/model";
@@ -54,7 +55,7 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
     }
     case "unsure":
       return { prompt: "何から考えようか？", choices: [
-        { label: "おともだけ決める", next: "inspiration", reply: "うん、ひとつだけ決めよ。" },
+        ...(allowsOtomo(setup.partner) ? [{ label: "おともだけ決める", next: "inspiration", reply: "うん、ひとつだけ決めよ。" } as const] : []),
         { label: "少し様子を見る", next: "pause", reply: "そうしよう。準備はここから再開できるよ。" },
         { label: "今日はやめとく", next: "home", reply: "うん、今日はここまで。来てくれてありがとう。", mood: "happy" },
       ] };
@@ -103,7 +104,7 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
           reply: `今日は「${item.name}」がおともね。`,
           mood: item.reaction === "audio" || item.reaction === "manga" ? "shy" : "happy",
         })),
-        skip({ inspiration: null, otomoId: null, otomoLabel: null }),
+        skip(emptyOtomo),
       ] };
     }
     case "energy":
@@ -120,6 +121,11 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
   }
 }
 
-export const followingStep: Partial<Record<Step, Step>> = {
-  time: "partner", companion: "method", method: "inspiration", inspiration: "energy", energy: "urge",
+const nextStep: Partial<Record<Step, Step>> = {
+  time: "partner", companion: "method", inspiration: "energy", energy: "urge",
 };
+
+export function followingStep(step: Step, setup: Setup) {
+  if (step === "method") return allowsOtomo(setup.partner) ? "inspiration" : "energy";
+  return nextStep[step] ?? "review";
+}
