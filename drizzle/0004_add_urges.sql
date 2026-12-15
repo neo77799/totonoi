@@ -1,0 +1,8 @@
+CREATE TABLE urges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dataset TEXT NOT NULL DEFAULT 'prod',
+  occurred_at INTEGER NOT NULL,
+  level INTEGER NOT NULL,
+  memo TEXT,
+  created_at INTEGER NOT NULL
+);

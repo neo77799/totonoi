@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-sans: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fff4f6;
+  --surface: #ffffff;
+  --surface-soft: #ffeef2;
+  --text: #5b4356;
+  --dim: #85677a;
+  --border: #f6dce4;
+  --accent: #f27d9d;
+  --accent-deep: #e05a83;
+  --on-accent: #ffffff;
+  --mint: #4fbfa0;
+  --mint-deep: #267a64;
+  --on-mint: #ffffff;
+  --mint-soft: #e2f5ee;
+  --drop: #6fb1e6;
+  --drop-soft: #e6f1fc;
+  --flame: #f08a3c;
+  --flame-deep: #d96f1e;
+  --flame-soft: #fdeeda;
+  --test-bg: #fdf0d5;
+  --test-ring: #e8b64c;
+  --test-text: #8a6508;
+  --on-test: #ffffff;
+  --chart-soft: #f6c9d6;
+  --chart-flame-soft: #f8cf9f;
+  --radius: 20px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-soft);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2a1e2e;
+    --surface: #3a2a40;
+    --surface-soft: #46324c;
+    --text: #f6e8f0;
+    --dim: #dec3d4;
+    --border: #553f5c;
+    --accent: #f58cae;
+    --accent-deep: #f27d9d;
+    --on-accent: #3a1e2c;
+    --mint: #7fd1b9;
+    --mint-deep: #7fd1b9;
+    --on-mint: #17352c;
+    --mint-soft: #2c4540;
+    --drop: #93c6f2;
+    --drop-soft: #2c3d52;
+    --flame: #f6a55c;
+    --flame-deep: #f08a3c;
+    --flame-soft: #4a3421;
+    --test-bg: #4a3a1c;
+    --test-ring: #d9a83e;
+    --test-text: #f2d492;
+    --on-test: #3a2a00;
+    --chart-soft: #8a5a6e;
+    --chart-flame-soft: #8a6238;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+}
+
+@keyframes totomaru-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes pop-in {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.totomaru-bob { animation: totomaru-bob 3.2s ease-in-out infinite; }
+.pop-in { animation: pop-in 0.25s ease-out; }
+.sheet-up { animation: sheet-up 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .totomaru-bob, .pop-in, .sheet-up { animation: none; }
+}

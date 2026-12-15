@@ -1,0 +1,8 @@
+{
+  "description": "A soft, cute calendar app called 「ととのい日和」 for privately logging a personal daily rhythm habit, with one-tap logging, monthly counts, gaps between entries, and simple graphs.",
+  "entry": "client/dist/index.html",
+  "name": "ととのい日和",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "totonoiri-he"
+}
