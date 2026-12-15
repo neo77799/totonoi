@@ -78,6 +78,13 @@
       "when": 1797322200000,
       "tag": "0011_record_companion",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797325300000,
+      "tag": "0012_daily_check_ins",
+      "breakpoints": true
     }
   ]
 }

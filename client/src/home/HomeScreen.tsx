@@ -37,7 +37,7 @@ function StampControl({ hold, offset, stamping, stampedToday, onStamp }: {
 
 export function HomeScreen({
   today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping, hold, timeOffset,
-  outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest, editRecord, editUrge,
+  dailyIntention, outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest, editRecord, editUrge,
 }: {
   today: string;
   records: RecordItem[];
@@ -45,6 +45,7 @@ export function HomeScreen({
   stats: Stats;
   todayWeight: number | undefined;
   previousWeight: WeightItem | null;
+  dailyIntention?: ReactNode;
   mood: Mood;
   message: string;
   stamping: boolean;
@@ -84,6 +85,7 @@ export function HomeScreen({
           </button>
         </div>
 
+        {dailyIntention}
         {outcome && <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />}
         {hold && <HoldStatus hold={hold} offset={timeOffset} onOpen={onOpenHold} />}
         {hold && <RestEntry hold={hold} offset={timeOffset} onOpen={onOpenRest} />}
@@ -157,3 +159,4 @@ export function HomeScreen({
     </>
   );
 }
+import type { ReactNode } from "react";

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { counselingQueryKey } from "../counseling/useCounseling";
+import { dailyCheckInQueryKey } from "../daily/useDailyCheckIn";
 import type { Reaction, ReactionDetail } from "../mascot/types";
 import { localInputValue, toOccurredAt } from "./dates";
 import type { FormState, Mode, RecordItem, UrgeItem } from "./types";
@@ -189,7 +190,10 @@ export function useRecordMutations({
     onSuccess: async () => {
       closeSettings();
       showToast("検証データをサンプルに戻しました");
-      await queryClient.invalidateQueries({ queryKey: counselingQueryKey("test") });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: counselingQueryKey("test") }),
+        queryClient.invalidateQueries({ queryKey: dailyCheckInQueryKey("test") }),
+      ]);
     },
     onError: () => showToast("初期化に失敗しました。"),
     onSettled: invalidate,

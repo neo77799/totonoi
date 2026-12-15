@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { DAILY_INTENTIONS } from "./daily/day";
 import { COMPANION_KINDS, type ShopDetails } from "./record-companion";
 import { INSPIRATIONS } from "./record-inspiration";
 import type { OtomoItem } from "./otomo";
@@ -91,6 +92,15 @@ export const counselingEntries = sqliteTable("counseling_entries", {
   primaryKey({ columns: [t.dataset, t.id] }),
   index("counseling_history").on(t.dataset, t.recordedAt),
 ]);
+
+export const dailyCheckIns = sqliteTable("daily_check_ins", {
+  dataset: text("dataset", { enum: ["prod", "test"] }).notNull(),
+  day: text("day").notNull(),
+  claimToken: text("claim_token").notNull(),
+  claimedAt: integer("claimed_at").notNull(),
+  status: text("status", { enum: ["claimed", "skipped", "saved"] }).notNull(),
+  intention: text("intention", { enum: DAILY_INTENTIONS }),
+}, (t) => [primaryKey({ columns: [t.dataset, t.day] })]);
 
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),

@@ -9,6 +9,9 @@ import { RecordsStatus } from "./components/RecordsStatus";
 import { ToastNotice } from "./components/ToastNotice";
 import { useToast } from "./components/useToast";
 import { useCounseling } from "./counseling/useCounseling";
+import { DailyIntentionCard } from "./daily/DailyIntentionCard";
+import { DailyPrompt } from "./daily/DailyPrompt";
+import { useDailyCheckIn } from "./daily/useDailyCheckIn";
 import { HomeScreen } from "./home/HomeScreen";
 import { useHoldOutcome } from "./home/useHoldOutcome";
 import { useTotomaru } from "./mascot/useTotomaru";
@@ -112,16 +115,19 @@ export function App() {
   };
 
   const ready = query.data && mode !== null;
-  const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data,
-    tab === "home" && !!ready && !hidden && !restOpen && !holdMessage && !settingsOpen &&
-    !dayOpen && !sheet && !urgeSheet && !weightSheetOpen);
+  const homeVisible = tab === "home" && !!ready && !hidden;
+  const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !dayOpen &&
+    !sheet && !urgeSheet && !weightSheetOpen && !historyOpen;
+  const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, invalidateRecords: invalidate,
+    canOpen: homeAvailable && support.isSuccess && !support.data?.sessions.some((session) => session.state === "running") });
+  const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data, homeAvailable && !daily.dialogVisible);
   const recordUrgeNow = () => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false });
 
   return (
     <OtomoProvider mode={effectiveMode}>
     <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <div inert={hidden || holdMessage != null || restOpen}>
+      <div inert={hidden || holdMessage != null || restOpen || daily.dialogVisible}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -151,6 +157,8 @@ export function App() {
               mood={mood}
               message={message}
               stamping={stamp.isPending}
+              dailyIntention={daily.intention && <DailyIntentionCard consultationDate={daily.day} calendarDate={daily.calendarDay}
+                intention={daily.intention} busy={daily.changing} error={daily.intentionError} onChange={daily.changeIntention} />}
               hold={activeHold}
               timeOffset={timeOffset}
               outcome={outcome}
@@ -203,7 +211,12 @@ export function App() {
           )}
         </main>
 
-        <BottomTabs tab={tab} onChange={(next) => { setOpenHold(false); setHistoryOpen(false); setTab(next); }} />
+        <BottomTabs tab={tab} onChange={(next) => {
+          setOpenHold(false);
+          setHistoryOpen(false);
+          setTab(next);
+          if (next === "home") daily.enterHome();
+        }} />
 
         {toast && (
           <ToastNotice
@@ -310,6 +323,9 @@ export function App() {
           onFinished={rest.onFinished && (() => { setRest(undefined); rest.onFinished?.(); })}
           onRecord={mode == null || rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
       )}
+      {daily.claim && <DailyPrompt key={daily.claim.token} consultationDate={daily.claim.day} weightsByDate={weightByDate}
+        visible={daily.dialogVisible} getNow={daily.getNow} busy={daily.busy} error={daily.error}
+        onSubmit={daily.submit} onSkip={daily.skip} onHide={() => setHidden(true)} />}
       {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
       {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
