@@ -1,95 +1,116 @@
-import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { FlameIcon } from "../../components/markers";
 import { URGE_LABELS } from "../../records/labels";
 import type { Stats } from "../calculateStats";
 import type { ChartData } from "../useChartData";
+import { ChartCard, ChartViewport } from "./ChartCard";
+import { axisTick, chartMargin, labelsFit, shortDateTick, tooltipStyle, valueLabel } from "./chartStyles";
+
+const levelTicks = [1, 2, 3, 4, 5];
 
 export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeChart"]; stats: Stats }) {
+  const hasBlankData = stats.blankVsUrge.some((bucket) => bucket.count > 0);
+
   return (
     <>
       <h2 className="pt-2 text-base font-bold">ほてほて</h2>
-      <div className="rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
-        <h2 className="mb-1 flex items-center gap-2 font-bold">
-          <FlameIcon size={20} />
-          ほてほて度の推移
-        </h2>
-        <p className="mb-2 text-sm text-[var(--dim)]">直近20回分のほてほて度（1〜5）</p>
+      <ChartCard
+        title={<><FlameIcon size={20} />ほてほて度の推移</>}
+        description="直近20回（Lv1〜5）"
+        table={urgeChart.length > 0 ? {
+          columns: ["日付", "ほてほて度"],
+          rows: urgeChart.map(({ label, level }) => [label, "Lv" + level + "（" + (URGE_LABELS[level] ?? "") + "）"]),
+        } : undefined}
+      >
         {urgeChart.length === 0 ? (
-          <p className="py-4 text-center text-sm text-[var(--dim)]">
-            ホームの「今ほてほてしてる」から記録すると、ここに推移が出ます。
-          </p>
+          <p className="py-4 text-center text-sm text-[var(--dim)]">ホームの「今ほてほてしてる」から記録すると、ここに推移が出ます。</p>
         ) : (
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={urgeChart} margin={{ top: 24, right: 12, bottom: 0, left: -26 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
+          <ChartViewport>
+            {(width) => (
+              <LineChart accessibilityLayer data={urgeChart} margin={chartMargin}>
+                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="label" tick={axisTick} tickFormatter={shortDateTick} padding={{ left: 12, right: 12 }} axisLine={false} tickLine={false} minTickGap={12} interval="preserveStartEnd" />
+                <YAxis width={26} domain={[1, 5]} ticks={levelTicks} tick={axisTick} axisLine={false} tickLine={false} />
                 <Tooltip
-                  formatter={(value) => [`Lv${value ?? ""}（${URGE_LABELS[Number(value)] ?? ""}）`, "ほてほて度"]}
-                  contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }}
+                  trigger="click"
+                  formatter={(value) => "Lv" + value + "（" + (URGE_LABELS[Number(value)] ?? "") + "）"}
+                  itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle}
                 />
-                <Line type="monotone" dataKey="level" stroke="var(--flame)" strokeWidth={3} dot={{ r: 4, fill: "var(--flame)" }}><LabelList dataKey="level" position="top" style={{ fontSize: 11, fill: "var(--dim)", fontWeight: 700 }} /></Line>
+                <Line
+                  type="linear"
+                  dataKey="level"
+                  name="ほてほて度"
+                  stroke="var(--flame)"
+                  strokeWidth={2.5}
+                  dot={urgeChart.length === 1 || labelsFit(width, urgeChart.length, 11) ? { r: 3, fill: "var(--flame)" } : false}
+                  activeDot={{ r: 5 }}
+                  isAnimationActive={false}
+                >
+                  {labelsFit(width, urgeChart.length, 21) && <LabelList dataKey="level" position="top" style={valueLabel} />}
+                </Line>
               </LineChart>
-            </ResponsiveContainer>
-          </div>
+            )}
+          </ChartViewport>
         )}
-      </div>
+      </ChartCard>
 
-      <div className="rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
-        <h2 className="mb-1 font-bold">ブランクとほてほて度の関係</h2>
-        <p className="mb-2 text-sm text-[var(--dim)]">前回ととのってから何日目のほてほてかで分けた、度合いの平均</p>
-        {stats.blankVsUrge.every((b) => b.count === 0) ? (
-          <p className="py-4 text-center text-sm text-[var(--dim)]">ととのい記録のあとにほてほてを記録すると、ここに関係が出ます。</p>
-        ) : (
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.blankVsUrge} margin={{ top: 24, right: 8, bottom: 0, left: -26 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
+      <ChartCard
+        title="ブランクとほてほて度の関係"
+        table={hasBlankData ? {
+          columns: ["ブランク", "平均Lv", "記録数"],
+          rows: stats.blankVsUrge.map((bucket) => [bucket.label, bucket.avgLevel ?? "—", bucket.count]),
+        } : undefined}
+      >
+        {hasBlankData ? (
+          <ChartViewport>
+            {() => (
+              <BarChart accessibilityLayer data={stats.blankVsUrge} margin={chartMargin}>
+                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={0} />
+                <YAxis width={30} domain={[0, 5]} ticks={levelTicks} tick={axisTick} axisLine={false} tickLine={false} />
                 <Tooltip
-                  formatter={(value, _name, item) => [
-                    item?.payload?.count ? `平均 Lv${value}（${item.payload.count}回）` : "記録なし",
-                    "ほてほて度",
-                  ]}
-                  contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }}
+                  trigger="click"
+                  cursor={{ fill: "var(--surface-soft)" }}
+                  filterNull={false}
+                  formatter={(value, _name, item) => item.payload?.count ? "Lv" + value + "（" + item.payload.count + "件）" : "記録なし"}
+                  itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle}
                 />
-                <Bar dataKey="avgLevel" fill="var(--flame)" radius={[8, 8, 0, 0]} maxBarSize={44}><LabelList dataKey="avgLevelLabel" position="top" style={{ fontSize: 11, fill: "var(--dim)", fontWeight: 700 }} /></Bar>
+                <Bar dataKey="avgLevel" name="平均" fill="var(--flame)" radius={[5, 5, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+                  <LabelList dataKey="avgLevelLabel" position="top" formatter={(value: string) => value === "記録なし" ? "" : value} style={valueLabel} />
+                </Bar>
               </BarChart>
-            </ResponsiveContainer>
-          </div>
+            )}
+          </ChartViewport>
+        ) : (
+          <p className="py-4 text-center text-sm text-[var(--dim)]">ととのい記録のあとにほてほてを記録すると、ここに関係が出ます。</p>
         )}
-        <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
-          {stats.blankVsUrge.map((b) => `${b.label}：${b.count ? `平均${b.avgLevelLabel}（${b.count}回）` : "記録なし"}`).join(" ／ ")}
-        </p>
-      </div>
+      </ChartCard>
 
-      <div className="rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
-        <h2 className="mb-1 font-bold">ほてほてから、ととのうまで</h2>
-        <p className="mb-2 text-sm text-[var(--dim)]">
-          ほてほて記録のあと、次にととのうまでの時間
-          {stats.pendingUrges > 0 && `（まだととのっていないほてほてが${stats.pendingUrges}回あります）`}
-        </p>
+      <ChartCard
+        title="ほてほてから、ととのうまで"
+        table={stats.waitCount > 0 ? {
+          columns: ["待ち時間", "回数"],
+          rows: stats.waitBuckets.map(({ label, count }) => [label, count]),
+        } : undefined}
+      >
         {stats.waitCount === 0 ? (
           <p className="py-4 text-center text-sm text-[var(--dim)]">ほてほてのあとにととのうと、ここに待ち時間が出ます。</p>
         ) : (
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.waitBuckets} margin={{ top: 24, right: 8, bottom: 0, left: -22 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--dim)" }} axisLine={false} tickLine={false} interval={0} />
-                <YAxis allowDecimals={false} domain={[0, "dataMax"]} tick={{ fontSize: 12, fill: "var(--dim)" }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  formatter={(value) => [`${value ?? 0}回`, "回数"]}
-                  contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)" }}
-                />
-                <Bar dataKey="count" fill="var(--accent)" radius={[8, 8, 0, 0]} maxBarSize={40}><LabelList dataKey="count" position="top" style={{ fontSize: 11, fill: "var(--dim)", fontWeight: 700 }} /></Bar>
+          <ChartViewport>
+            {() => (
+              <BarChart accessibilityLayer layout="vertical" data={stats.waitBuckets} margin={{ ...chartMargin, top: 8, right: 32 }}>
+                <CartesianGrid stroke="var(--border)" horizontal={false} />
+                <XAxis type="number" unit="回" allowDecimals={false} domain={[0, "dataMax"]} tick={axisTick} axisLine={false} tickLine={false} />
+                <YAxis type="category" width={80} dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={0} />
+                <Tooltip trigger="click" cursor={{ fill: "var(--surface-soft)" }} formatter={(value) => String(value) + "回"} itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle} />
+                <Bar dataKey="count" name="回数" fill="var(--accent)" radius={[0, 5, 5, 0]} maxBarSize={24} isAnimationActive={false}>
+                  <LabelList dataKey="count" position="right" style={valueLabel} />
+                </Bar>
               </BarChart>
-            </ResponsiveContainer>
-          </div>
+            )}
+          </ChartViewport>
         )}
-      </div>
+      </ChartCard>
     </>
   );
 }

@@ -28,7 +28,7 @@ export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: 
   );
 
   const weightChart = useMemo(
-    () => weights.map((w) => ({ label: fmtShortDate(w.date), kg: w.kg })),
+    () => weights.map((w) => ({ date: w.date, timestamp: Date.parse(w.date), kg: w.kg })),
     [weights],
   );
 

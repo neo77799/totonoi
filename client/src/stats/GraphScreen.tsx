@@ -14,7 +14,6 @@ export function GraphScreen({ stats, monthChart, urgeChart, weightChart }: { sta
         <UrgeCharts urgeChart={urgeChart} stats={stats} />
         <WeightChart weightChart={weightChart} />
       </section>
-      <p className="mt-8 text-center text-sm text-[var(--dim)]">ととまると一緒に、ゆるっとリズムを整えよう。</p>
     </>
   );
 }
