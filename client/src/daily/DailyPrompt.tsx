@@ -24,7 +24,7 @@ const stepNumbers = { intention: 1, urge: 2, weight: 3, weightEntry: 3, review: 
 const urgeLevels = [1, 2, 3, 4, 5];
 
 export function DailyPrompt({
-  consultationDate, weightsByDate, busy, error, onSubmit, onSkip, onHide, getNow = Date.now, visible = true,
+  consultationDate, weightsByDate, busy, error, onSubmit, onSkip, onClose, onHide, getNow = Date.now, visible = true,
 }: {
   consultationDate: string;
   weightsByDate: ReadonlyMap<string, number>;
@@ -32,6 +32,7 @@ export function DailyPrompt({
   error: string;
   onSubmit: (answers: DailyAnswers) => void;
   onSkip: () => void;
+  onClose: () => void;
   onHide: () => void;
   getNow?: () => number;
   visible?: boolean;
@@ -128,7 +129,7 @@ export function DailyPrompt({
   return (
     <dialog ref={dialog} aria-labelledby={title} aria-modal="true"
       className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[28px] bg-[var(--surface)] p-0 text-[var(--text)] backdrop:bg-black/35 sm:inset-0 sm:m-auto sm:max-w-md sm:rounded-[28px]"
-      onCancel={(event) => { event.preventDefault(); if (!busy) onSkip(); }}>
+      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -217,6 +218,7 @@ export function DailyPrompt({
         {error && <p role="alert" className="mt-3 text-sm font-bold text-[var(--accent-deep)]">{error}</p>}
         <footer className="mt-3 flex flex-wrap justify-between gap-2">
           {step !== "intention" && <button type="button" className={secondaryButton} disabled={busy} onClick={goBack}>戻る</button>}
+          <button type="button" className={secondaryButton} disabled={busy} onClick={onClose}>閉じる</button>
           <button type="button" className={`ml-auto min-h-11 rounded-full px-3 text-sm font-bold text-[var(--dim)] underline disabled:opacity-50`}
             disabled={busy} onClick={onSkip}>今日はスキップ</button>
         </footer>

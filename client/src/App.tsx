@@ -166,7 +166,7 @@ export function App() {
               onOpenHold={openHoldDetails}
               onOpenRest={() => setRest({})}
               onNextMessage={nextMessage}
-              onStamp={() => stamp.mutate(crypto.randomUUID())}
+              onStamp={() => stamp.mutate({ dataset: effectiveMode, requestKey: crypto.randomUUID() })}
               onAddUrge={recordUrgeNow}
               onAddWeight={openWeightSheet}
               editRecord={editRecord}
@@ -204,7 +204,7 @@ export function App() {
           )}
 
           {tab === "graph" && ready && (
-            <GraphScreen records={records} urges={urges} weights={weights} today={today}
+            <GraphScreen records={records} urges={urges} weights={weights} today={today} stats={stats}
               support={support.data} counseling={counseling.data} serverNow={Date.now() + timeOffset}
               onRetrySupport={support.isError ? () => void support.refetch() : undefined}
               onRetryCounseling={counseling.isError ? () => void counseling.refetch() : undefined} />
@@ -218,7 +218,7 @@ export function App() {
           if (next === "home") daily.enterHome();
         }} />
 
-        {toast && (
+        {toast && (toast.dataset == null || toast.dataset === effectiveMode) && (
           <ToastNotice
             key={toast.id}
             toast={toast}
@@ -226,8 +226,8 @@ export function App() {
             onDetails={(record) =>
               openSheet("詳細を追加", formFromRecord(record), "もう記録済みです。閉じても記録は残ります。")
             }
-            onUndoRecord={(id) => undoStamp.mutate(id)}
-            onUndoUrge={(id) => undoUrge.mutate(id)}
+            onUndoRecord={(id) => undoStamp.mutate({ dataset: toast.dataset ?? effectiveMode, id })}
+            onUndoUrge={(id) => undoUrge.mutate({ dataset: toast.dataset ?? effectiveMode, id })}
           />
         )}
 
@@ -297,7 +297,7 @@ export function App() {
             initial={urgeSheet.form}
             saving={saveUrge.isPending}
             error={urgeError}
-            onPick={(level, datetime) => saveUrge.mutate({ level, datetime, id: urgeSheet.form.id })}
+            onPick={(level, datetime) => saveUrge.mutate({ dataset: effectiveMode, level, datetime, id: urgeSheet.form.id })}
             onDelete={urgeSheet.form.id != null ? () => removeUrge.mutate(urgeSheet.form.id as number) : null}
             onClose={closeUrge}
           />
@@ -325,7 +325,7 @@ export function App() {
       )}
       {daily.claim && <DailyPrompt key={daily.claim.token} consultationDate={daily.claim.day} weightsByDate={weightByDate}
         visible={daily.dialogVisible} getNow={daily.getNow} busy={daily.busy} error={daily.error}
-        onSubmit={daily.submit} onSkip={daily.skip} onHide={() => setHidden(true)} />}
+        onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} onHide={() => setHidden(true)} />}
       {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
       {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>

@@ -1,5 +1,6 @@
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/sqlite-core";
 import { counselingActions } from "./counseling/actions";
 import { dailyActions } from "./daily/actions";
 import { COMPANION_KINDS } from "./record-companion";
@@ -7,10 +8,11 @@ import { companionKindField, shopDetailsField, shopDetailsSchema } from "./recor
 import { INSPIRATIONS } from "./record-inspiration";
 import { otomoActions } from "./otomo-settings";
 import * as schema from "./schema";
-import { seedTest, seedTestUrges } from "./test-data/seed";
+import { initializeTestSamples, restoreTestSamples } from "./test-data/seed";
 import { supportActions } from "./support/actions";
 import { findRecord, recordImpact, undoHoldRecord, verifyImpact } from "./support/holds";
 import { parseDate, removeRecord, writeRecord } from "./support/records";
+import type { SupportDatabase } from "./support/database";
 import { otomoId } from "./support/types";
 import { saveWeight } from "./weights";
 
@@ -84,6 +86,23 @@ const urgeToOut = (u: UrgeRow): z.infer<typeof urgeOut> => ({
   memo: u.memo,
 });
 
+async function hasOtherProdData(db: SupportDatabase) {
+  const sources = unionAll(
+    db.select({ dataset: schema.urges.dataset }).from(schema.urges).where(eq(schema.urges.dataset, "prod")),
+    db.select({ dataset: schema.weights.dataset }).from(schema.weights).where(eq(schema.weights.dataset, "prod")),
+    db.select({ dataset: schema.counselingEntries.dataset }).from(schema.counselingEntries).where(eq(schema.counselingEntries.dataset, "prod")),
+    db.select({ dataset: schema.dailyCheckIns.dataset }).from(schema.dailyCheckIns).where(and(
+      eq(schema.dailyCheckIns.dataset, "prod"), eq(schema.dailyCheckIns.status, "saved"),
+    )),
+    db.select({ dataset: schema.supportHolds.dataset }).from(schema.supportHolds).where(eq(schema.supportHolds.dataset, "prod")),
+    db.select({ dataset: schema.supportSessions.dataset }).from(schema.supportSessions).where(eq(schema.supportSessions.dataset, "prod")),
+    db.select({ dataset: schema.supportPlans.dataset }).from(schema.supportPlans).where(eq(schema.supportPlans.dataset, "prod")),
+    db.select({ dataset: schema.otomoSettings.dataset }).from(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "prod")),
+  ).as("prod_data");
+  const [row] = await db.select({ dataset: sources.dataset }).from(sources).limit(1);
+  return row != null;
+}
+
 export const Actions = {
   ...counselingActions,
   ...dailyActions,
@@ -98,6 +117,7 @@ export const Actions = {
       urges: z.array(urgeOut),
       weights: z.array(z.object({ date: z.string(), kg: z.number() })),
       counts: z.object({ prod: z.number(), test: z.number() }),
+      hasProdData: z.boolean(),
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -116,7 +136,11 @@ export const Actions = {
         .from(schema.weights)
         .where(eq(schema.weights.dataset, args.dataset))
         .orderBy(asc(schema.weights.date));
-      const all = await db.select({ dataset: schema.records.dataset }).from(schema.records);
+      const counts = { prod: 0, test: 0 };
+      const recordCounts = await db.select({ dataset: schema.records.dataset, total: count() })
+        .from(schema.records).groupBy(schema.records.dataset);
+      for (const { dataset, total } of recordCounts) counts[dataset] = total;
+      const hasProdData = counts.prod > 0 || await hasOtherProdData(db);
       const linked = await db.select({
         recordId: schema.supportSessions.recordId,
         startedAt: schema.supportSessions.startedAt,
@@ -135,10 +159,8 @@ export const Actions = {
         }),
         urges: us.map(urgeToOut),
         weights: ws.map((w) => ({ date: w.date, kg: w.kg })),
-        counts: {
-          prod: all.filter((r) => r.dataset === "prod").length,
-          test: all.filter((r) => r.dataset === "test").length,
-        },
+        counts,
+        hasProdData,
       };
     },
   }),
@@ -148,20 +170,9 @@ export const Actions = {
     request: z.object({}),
     response: z.object({ seeded: z.boolean() }),
     async handler(ctx) {
-      const db = ctx.db<typeof schema>();
-      const flag = await db.select().from(schema.meta).where(eq(schema.meta.key, "test_seeded"));
-      const urgeFlag = await db.select().from(schema.meta).where(eq(schema.meta.key, "test_urges_seeded"));
-      if (flag.length > 0 && urgeFlag.length > 0) return { seeded: false };
-      if (flag.length === 0) {
-        await seedTest(ctx);
-        await db.insert(schema.meta).values({ key: "test_seeded", value: "1" });
-      } else if (urgeFlag.length === 0) {
-        /* 既存の検証データにも、ほてほてのサンプルだけ一度足す */
-        await seedTestUrges(ctx);
-      }
-      if (urgeFlag.length === 0) await db.insert(schema.meta).values({ key: "test_urges_seeded", value: "1" });
-      ctx.invalidateQueries();
-      return { seeded: true };
+      const seeded = await initializeTestSamples(ctx.db<typeof schema>());
+      if (seeded) ctx.invalidateQueries();
+      return { seeded };
     },
   }),
 
@@ -180,12 +191,8 @@ export const Actions = {
         await tx.delete(schema.supportHolds).where(eq(schema.supportHolds.dataset, "test"));
         await tx.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
         await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
+        await restoreTestSamples(tx);
       });
-      await seedTest(ctx);
-      const flag = await db.select().from(schema.meta).where(eq(schema.meta.key, "test_seeded"));
-      if (flag.length === 0) await db.insert(schema.meta).values({ key: "test_seeded", value: "1" });
-      const urgeFlag = await db.select().from(schema.meta).where(eq(schema.meta.key, "test_urges_seeded"));
-      if (urgeFlag.length === 0) await db.insert(schema.meta).values({ key: "test_urges_seeded", value: "1" });
       ctx.invalidateQueries();
       return { ok: true };
     },

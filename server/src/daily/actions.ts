@@ -1,9 +1,9 @@
 import { defineAction, z } from "@hatch/space-sdk";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, lte, or } from "drizzle-orm";
 import { dailyCheckIns, urges, weights } from "../schema";
 import { database, type SupportDatabase } from "../support/database";
 import { dataset, id, rank, type Dataset } from "../support/types";
-import { DAILY_INTENTIONS, dailyCheckInDay, jstCalendarDay } from "./day";
+import { DAILY_CLAIM_LEASE_MS, DAILY_INTENTIONS, dailyCheckInDay, jstCalendarDay } from "./day";
 
 const dayKey = z.iso.date();
 const intention = z.enum(DAILY_INTENTIONS);
@@ -35,37 +35,43 @@ export const dailyActions = {
     response: z.object({
       serverNow: z.number(), day: dayKey, calendarDay: dayKey,
       status: z.enum(["available", "claimed", "skipped", "saved"]), intention: intention.nullable(),
+      claimAvailableAt: z.number().nullable(),
     }),
     async handler(ctx, { dataset }) {
       const serverNow = Date.now();
       const day = dailyCheckInDay(serverNow);
       const [current] = await database(ctx).select({
-        status: dailyCheckIns.status, intention: dailyCheckIns.intention,
+        status: dailyCheckIns.status, intention: dailyCheckIns.intention, claimedAt: dailyCheckIns.claimedAt,
       }).from(dailyCheckIns).where(dailyRow(dataset, day)).limit(1);
-      const status: typeof dailyCheckIns.$inferSelect.status | "available" = current?.status ?? "available";
-      return { serverNow, day, calendarDay: jstCalendarDay(serverNow), status, intention: current?.intention ?? null };
+      const claimAvailableAt = current?.status === "claimed" ? current.claimedAt + DAILY_CLAIM_LEASE_MS : null;
+      const status: typeof dailyCheckIns.$inferSelect.status | "available" =
+        claimAvailableAt != null && claimAvailableAt <= serverNow ? "available" : current?.status ?? "available";
+      return { serverNow, day, calendarDay: jstCalendarDay(serverNow), status, intention: current?.intention ?? null, claimAvailableAt };
     },
   }),
 
   claimDailyCheckIn: defineAction({
-    description: "毎日の案内を表示する権利を1回だけ取得します。",
+    description: "毎日の案内を表示する権利を取得、または更新します。",
     request: claimKey,
     response: z.object({ claimed: z.boolean(), day: dayKey, calendarDay: dayKey }),
     async handler(ctx, args) {
       const db = database(ctx);
       const now = Date.now();
       const day = dailyCheckInDay(now);
-      if (args.day === day) {
-        const [created] = await db.insert(dailyCheckIns).values({
+      const [claim] = args.day === day
+        ? await db.insert(dailyCheckIns).values({
           dataset: args.dataset, day, claimToken: args.token, claimedAt: now, status: "claimed",
-        }).onConflictDoNothing({ target: [dailyCheckIns.dataset, dailyCheckIns.day] }).returning({ claimedAt: dailyCheckIns.claimedAt });
-        if (created) return { claimed: true, day, calendarDay: jstCalendarDay(created.claimedAt) };
-      }
-      // The same request can be retried, even after the day rolls over.
-      const [existing] = await db.select({ claimedAt: dailyCheckIns.claimedAt }).from(dailyCheckIns)
-        .where(and(ownedClaim(args), eq(dailyCheckIns.status, "claimed"))).limit(1);
-      if (existing) return { claimed: true, day: args.day, calendarDay: jstCalendarDay(existing.claimedAt) };
-      return { claimed: false, day, calendarDay: jstCalendarDay(now) };
+        }).onConflictDoUpdate({
+          target: [dailyCheckIns.dataset, dailyCheckIns.day],
+          set: { claimToken: args.token, claimedAt: now },
+          setWhere: and(eq(dailyCheckIns.status, "claimed"), or(
+            eq(dailyCheckIns.claimToken, args.token), lte(dailyCheckIns.claimedAt, now - DAILY_CLAIM_LEASE_MS),
+          )),
+        }).returning({ day: dailyCheckIns.day })
+        // A consultation already in progress can continue after the day rolls over.
+        : await db.update(dailyCheckIns).set({ claimedAt: now })
+          .where(and(ownedClaim(args), eq(dailyCheckIns.status, "claimed"))).returning({ day: dailyCheckIns.day });
+      return { claimed: claim != null, day: claim?.day ?? day, calendarDay: jstCalendarDay(now) };
     },
   }),
 
@@ -97,7 +103,7 @@ export const dailyActions = {
     async handler(ctx, args) {
       await database(ctx).transaction(async (tx) => {
         const [saved] = await tx.update(dailyCheckIns).set({ status: "saved", intention: args.intention ?? null })
-          .where(and(ownedClaim(args), eq(dailyCheckIns.status, "claimed"))).returning({ claimedAt: dailyCheckIns.claimedAt });
+          .where(and(ownedClaim(args), eq(dailyCheckIns.status, "claimed"))).returning({ day: dailyCheckIns.day });
         if (!saved) {
           const [previous] = await tx.select({ day: dailyCheckIns.day }).from(dailyCheckIns)
             .where(and(ownedClaim(args), eq(dailyCheckIns.status, "saved"))).limit(1);
@@ -107,11 +113,12 @@ export const dailyActions = {
 
         const now = Date.now();
         if (args.urge) {
-          const time = Math.max(saved.claimedAt, Math.min(now, Date.parse(args.urge.occurredAt)));
+          const dayStart = Date.parse(`${saved.day}T06:00:00+09:00`);
+          const time = Math.max(dayStart, Math.min(now, Date.parse(args.urge.occurredAt)));
           await tx.insert(urges).values({ dataset: args.dataset, occurredAt: new Date(time), level: args.urge.level });
         }
         if (args.weight) {
-          if (args.weight.date < jstCalendarDay(saved.claimedAt) || args.weight.date > jstCalendarDay(now)) {
+          if (args.weight.date < saved.day || args.weight.date > jstCalendarDay(now)) {
             throw new Error("体重の測定日を確認してください。");
           }
           await saveMeasuredWeight(tx, args.dataset, args.weight);

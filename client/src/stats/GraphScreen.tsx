@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { CounselingEntry } from "../counseling/useCounseling";
 import { dateKey, fmtShortDate } from "../records/dates";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
@@ -8,12 +8,12 @@ import { SupportReview, TotonoiReview } from "./charts/ReviewCharts";
 import { RhythmCharts } from "./charts/RhythmCharts";
 import { UrgeCharts } from "./charts/UrgeCharts";
 import { WeightChart } from "./charts/WeightChart";
-import { calculateStats } from "./calculateStats";
+import type { Stats } from "./calculateStats";
 import { graphRange, inRange, type RangeDays } from "./reviewData";
 import { StatsSummary } from "./StatsSummary";
 import { useChartData } from "./useChartData";
 
-type Source = { records: RecordItem[]; urges: UrgeItem[]; weights: WeightItem[]; today: string };
+type Source = { records: RecordItem[]; urges: UrgeItem[]; weights: WeightItem[]; today: string; stats: Stats };
 
 const categories = {
   rhythm: "体重・これまでのまとめ",
@@ -24,7 +24,7 @@ const categories = {
 type Category = keyof typeof categories;
 const ranges = [7, 30, 90, "all"] as const;
 
-export function GraphScreen({ records, urges, weights, today, support, counseling, serverNow, onRetrySupport, onRetryCounseling }: Source & {
+export function GraphScreen({ records, urges, weights, today, stats, support, counseling, serverNow, onRetrySupport, onRetryCounseling }: Source & {
   support?: SupportData;
   counseling?: readonly CounselingEntry[];
   serverNow?: number;
@@ -34,7 +34,6 @@ export function GraphScreen({ records, urges, weights, today, support, counselin
   const [category, setCategory] = useState<Category>("rhythm");
   const [days, setDays] = useState<RangeDays>(30);
   const range = graphRange(today, days);
-  const current = records.filter((record) => inRange(Date.parse(record.occurredAt), range));
   const now = serverNow ?? Date.now();
   return (
     <div className="mt-4 min-w-0" aria-label="グラフ">
@@ -66,14 +65,14 @@ export function GraphScreen({ records, urges, weights, today, support, counselin
           </div>
         )}
       </section>
-      {category === "review" && <TotonoiReview records={current} range={range} />}
+      {category === "review" && <TotonoiReview records={records.filter((record) => inRange(Date.parse(record.occurredAt), range))} range={range} />}
       {category === "support" && (support
         ? <SupportReview support={support} range={range} now={now} />
         : <GraphStatus onRetry={onRetrySupport} />)}
       {category === "counseling" && (counseling
         ? <CounselingReview entries={counseling} range={range} />
         : <GraphStatus onRetry={onRetryCounseling} />)}
-      {category === "rhythm" && <RhythmReview records={records} urges={urges} weights={weights} today={today} />}
+      {category === "rhythm" && <RhythmReview records={records} urges={urges} weights={weights} today={today} stats={stats} />}
     </div>
   );
 }
@@ -87,17 +86,7 @@ function GraphStatus({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-function RhythmReview({ records, urges, weights, today }: Source) {
-  const stats = useMemo(() => {
-    const byDate = new Map<string, RecordItem[]>();
-    for (const record of records) {
-      const key = dateKey(new Date(record.occurredAt));
-      const day = byDate.get(key);
-      if (day) day.push(record);
-      else byDate.set(key, [record]);
-    }
-    return calculateStats(records, urges, byDate, today);
-  }, [records, urges, today]);
+function RhythmReview({ records, urges, weights, today, stats }: Source) {
   const { monthChart, urgeChart, weightChart } = useChartData(records, urges, weights, today);
   return (
     <>

@@ -1,5 +1,6 @@
-import type { Ctx } from "@hatch/space-sdk";
+import { inArray } from "drizzle-orm";
 import * as schema from "../schema";
+import type { database, SupportDatabase } from "../support/database";
 
 /* ---------- 検証データのサンプル ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -78,9 +79,11 @@ const SAMPLE_URGES: { offset: number; time: string; level: number }[] = [
   { offset: -1, time: "22:40", level: 4 },
 ];
 
-export async function seedTest(ctx: Ctx) {
-  const db = ctx.db<typeof schema>();
-  const today = tokyoTodayKey();
+const recordFlag = "test_seeded";
+const urgeFlag = "test_urges_seeded";
+const seedFlags = [recordFlag, urgeFlag].map((key) => ({ key, value: "1" }));
+
+async function seedTestRecords(db: SupportDatabase, today: string) {
   for (const s of SAMPLE_RECORDS) {
     await db.insert(schema.records).values({
       dataset: "test",
@@ -93,14 +96,12 @@ export async function seedTest(ctx: Ctx) {
     });
   }
   for (const w of SAMPLE_WEIGHTS) {
-    await db.insert(schema.weights).values({ dataset: "test", date: shiftKey(today, w.offset), kg: w.kg });
+    await db.insert(schema.weights).values({ dataset: "test", date: shiftKey(today, w.offset), kg: w.kg })
+      .onConflictDoNothing({ target: [schema.weights.dataset, schema.weights.date] });
   }
-  await seedTestUrges(ctx);
 }
 
-export async function seedTestUrges(ctx: Ctx) {
-  const db = ctx.db<typeof schema>();
-  const today = tokyoTodayKey();
+async function seedTestUrges(db: SupportDatabase, today: string) {
   for (const u of SAMPLE_URGES) {
     await db.insert(schema.urges).values({
       dataset: "test",
@@ -108,4 +109,44 @@ export async function seedTestUrges(ctx: Ctx) {
       level: u.level,
     });
   }
+}
+
+async function seedMissingTestData(tx: SupportDatabase) {
+  const created = await tx.insert(schema.meta).values(seedFlags).onConflictDoNothing().returning({ key: schema.meta.key });
+  if (!created.length) return false;
+
+  const today = tokyoTodayKey();
+  if (created.some(({ key }) => key === recordFlag)) await seedTestRecords(tx, today);
+  if (created.some(({ key }) => key === urgeFlag)) await seedTestUrges(tx, today);
+  return true;
+}
+
+function isDatabaseBusy(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  const cause = error.cause ?? error;
+  return cause instanceof Error && "code" in cause && (cause.code === "SQLITE_BUSY" || cause.code === "SQLITE_LOCKED");
+}
+
+export async function initializeTestSamples(db: ReturnType<typeof database>) {
+  const flags = await db.select({ key: schema.meta.key }).from(schema.meta).where(inArray(schema.meta.key, [recordFlag, urgeFlag]));
+  if (flags.length === seedFlags.length) return false;
+
+  // Two first visits can start before either has committed the seed flags.
+  const retryDelays = [25, 75, 150];
+  for (const delay of retryDelays) {
+    try {
+      return await db.transaction(seedMissingTestData);
+    } catch (error) {
+      if (!isDatabaseBusy(error)) throw error;
+      await new Promise<void>((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return db.transaction(seedMissingTestData);
+}
+
+export async function restoreTestSamples(tx: SupportDatabase) {
+  const today = tokyoTodayKey();
+  await seedTestRecords(tx, today);
+  await seedTestUrges(tx, today);
+  await tx.insert(schema.meta).values(seedFlags).onConflictDoNothing();
 }

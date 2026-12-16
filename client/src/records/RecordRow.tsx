@@ -34,7 +34,7 @@ export function RecordRow({
       )}
       <RankDots value={record.amount} kind="drop" />
       <RankDots value={record.pleasure} kind="heart" />
-      {inspiration && <span className="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs font-bold">{inspiration}</span>}
+      {name && <span className="min-w-0 break-words rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs font-bold">{name}</span>}
       {record.measurement && (
         <span className="text-xs text-[var(--dim)]">
           計測 {duration(record.measurement.totalMs)}

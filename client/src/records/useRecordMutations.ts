@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { counselingQueryKey } from "../counseling/useCounseling";
@@ -17,7 +18,7 @@ export function useRecordMutations({
   effectiveMode: Mode;
   today: string;
   invalidate: () => Promise<void>;
-  showToast: (message: string, record?: RecordItem, urge?: UrgeItem) => void;
+  showToast: (message: string, record?: RecordItem, urge?: UrgeItem, dataset?: Mode) => void;
   showReaction: (reaction: Reaction, detail?: ReactionDetail) => void;
   clearReaction: () => void;
   closeDay: () => void;
@@ -31,23 +32,28 @@ export function useRecordMutations({
   confirmHold: ConfirmHoldImpact;
 }) {
   const queryClient = useQueryClient();
+  const visibleMode = useRef(effectiveMode);
+  useLayoutEffect(() => { visibleMode.current = effectiveMode; }, [effectiveMode]);
   const saveUrge = useMutation({
-    mutationFn: async (args: { level: number; datetime: string; id: number | null }) => {
+    mutationFn: async (args: { dataset: Mode; level: number; datetime: string; id: number | null }) => {
       const occurredAt = toOccurredAt(args.datetime);
       return args.id != null
-        ? await api.updateUrge({ id: args.id, dataset: effectiveMode, occurredAt, level: args.level })
-        : await api.addUrge({ dataset: effectiveMode, occurredAt, level: args.level });
+        ? await api.updateUrge({ id: args.id, dataset: args.dataset, occurredAt, level: args.level })
+        : await api.addUrge({ dataset: args.dataset, occurredAt, level: args.level });
     },
     onSuccess: ({ urge }, args) => {
+      if (args.dataset !== visibleMode.current) return;
       closeUrge();
       closeDay();
       if (args.id != null) showToast("ほてほて記録を更新しました");
       else {
-        showToast(`ほてほて Lv${urge.level} を${effectiveMode === "test" ? "検証データに" : "本番データに"}記録しました`, undefined, urge);
+        showToast(`ほてほて Lv${urge.level} を${args.dataset === "test" ? "検証データに" : "本番データに"}記録しました`, undefined, urge, args.dataset);
         showReaction("shy", { level: urge.level });
       }
     },
-    onError: () => setUrgeError("保存に失敗しました。もう一度どうぞ。"),
+    onError: (_error, args) => {
+      if (args.dataset === visibleMode.current) setUrgeError("保存に失敗しました。もう一度どうぞ。");
+    },
     onSettled: invalidate,
   });
 
@@ -61,41 +67,51 @@ export function useRecordMutations({
     onSettled: invalidate,
   });
 
-  const undoOptions = {
-    onSuccess: () => { clearReaction(); showToast("取り消しました"); },
-    onError: () => showToast("取り消しに失敗しました。"),
-    onSettled: invalidate,
-  };
+  function reportUndo(dataset: Mode) {
+    if (dataset !== visibleMode.current) return;
+    clearReaction();
+    showToast("取り消しました");
+  }
 
   const undoUrge = useMutation({
-    mutationFn: (id: number) => api.deleteUrge({ id, dataset: effectiveMode }),
-    ...undoOptions,
+    mutationFn: (args: { id: number; dataset: Mode }) => api.deleteUrge(args),
+    onSuccess: (_data, args) => reportUndo(args.dataset),
+    onError: (_error, args) => {
+      if (args.dataset === visibleMode.current) showToast("取り消しに失敗しました。");
+    },
+    onSettled: invalidate,
   });
 
   /* 打刻は1タップで確定。詳細はトーストから任意で追加できる */
   const stamp = useMutation({
-    mutationFn: (requestKey: string) => api.stampRecord({ dataset: effectiveMode, requestKey }),
+    mutationFn: (args: { dataset: Mode; requestKey: string }) => api.stampRecord(args),
     retry: 1,
-    onSuccess: ({ record, endedHold }) => {
-      const location = effectiveMode === "test" ? "検証データに記録しました" : "本番データに記録しました";
-      showToast(endedHold ? location + "。おあずけは失敗として残しました。" : location, record);
+    onSuccess: ({ record, endedHold }, { dataset }) => {
+      if (dataset !== visibleMode.current) return;
+      const location = dataset === "test" ? "検証データに記録しました" : "本番データに記録しました";
+      showToast(endedHold ? location + "。おあずけは失敗として残しました。" : location, record, undefined, dataset);
       if (endedHold) clearReaction();
       else showReaction("happy");
     },
-    onError: () => showToast("記録に失敗しました。もう一度お試しください。"),
+    onError: (_error, { dataset }) => {
+      if (dataset === visibleMode.current) showToast("記録に失敗しました。もう一度お試しください。");
+    },
     onSettled: invalidate,
   });
 
   const undoStamp = useMutation({
-    mutationFn: (id: number) => api.undoStamp({ id, dataset: effectiveMode }),
-    ...undoOptions,
-    onSuccess: ({ restoredDeadline }) => {
-      undoOptions.onSuccess();
+    mutationFn: (args: { id: number; dataset: Mode }) => api.undoStamp(args),
+    onSuccess: ({ restoredDeadline }, { dataset }) => {
+      if (dataset !== visibleMode.current) return;
+      reportUndo(dataset);
       if (restoredDeadline != null) showReaction("happy", {
         dialogue: pickDialogue("holdRestored", { remaining: remaining(restoredDeadline - Date.now()) }),
       });
     },
-    onError: (error) => showToast(error.message || "取り消しに失敗しました。"),
+    onError: (error, { dataset }) => {
+      if (dataset === visibleMode.current) showToast(error.message || "取り消しに失敗しました。");
+    },
+    onSettled: invalidate,
   });
 
   const save = useMutation({
@@ -118,8 +134,7 @@ export function useRecordMutations({
         amount: f.amount,
         pleasure: f.pleasure,
         memo: f.memo.trim() || null,
-        weightKg: f.weight.trim() ? Number(f.weight) : null,
-        weightDate: f.datetime.slice(0, 10),
+        ...(f.weightEdited && f.weight.trim() ? { weightKg: Number(f.weight), weightDate: f.datetime.slice(0, 10) } : {}),
       };
       return f.id != null
         ? await api.updateRecord({ id: f.id, ...payload })

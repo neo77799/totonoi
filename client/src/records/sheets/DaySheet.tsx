@@ -77,7 +77,7 @@ export function DaySheet({
               <button
                 type="button"
                 className="px-4 py-2.5 text-sm text-[var(--dim)] underline"
-                onClick={() => { set({ weight: "" }); onDeleteWeight(); }}
+                onClick={() => { set({ weight: "", weightEdited: false }); onDeleteWeight(); }}
               >
                 この日の体重記録（{weight}kg）を消す
               </button>

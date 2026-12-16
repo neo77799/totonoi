@@ -32,7 +32,7 @@ export function StatsSummary({ stats }: { stats: Stats }) {
         {[
           ["ほてほて記録", `${stats.urgeTotal} 回`],
           ["度合いの平均", stats.avgUrgeLevel == null ? "—" : stats.avgUrgeLevel.toFixed(1)],
-          ["24h以内にととのった", stats.within24Rate == null ? "—" : `${Math.round(stats.within24Rate * 100)}%`],
+          ["24時間以内にととのった", stats.within24Rate == null ? "—" : `${Math.round(stats.within24Rate * 100)}%`],
           [
             "ととのうまで（中央値）",
             stats.medianWait == null ? "—" : stats.medianWait < 24 ? `約${Math.round(stats.medianWait)}時間` : `約${(stats.medianWait / 24).toFixed(1)}日`,
@@ -44,6 +44,11 @@ export function StatsSummary({ stats }: { stats: Stats }) {
           </div>
         ))}
       </dl>
+      {stats.within24Total > 0 && (
+        <p className="mt-2 text-xs text-[var(--dim)]">
+          24時間の結果が確定した{stats.within24Total}件が割合の対象です。
+        </p>
+      )}
     </section>
   );
 }

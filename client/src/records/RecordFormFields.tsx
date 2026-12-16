@@ -44,7 +44,11 @@ export function RecordFormFields({
         type="datetime-local"
         className="mb-2 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
         value={form.datetime}
-        onChange={(e) => set({ datetime: e.target.value })}
+        onChange={(e) => {
+          const datetime = e.target.value;
+          set(datetime.slice(0, 10) === form.datetime.slice(0, 10)
+            ? { datetime } : { datetime, weight: "", weightEdited: false });
+        }}
       />
       {isFuture && (
         <p role="alert" className="mb-3 rounded-2xl bg-[var(--test-bg)] px-3 py-2 text-sm font-bold text-[var(--test-text)]">
@@ -142,7 +146,7 @@ export function RecordFormFields({
                 placeholder="任意"
                 className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
                 value={form.weight}
-                onChange={(e) => set({ weight: e.target.value })}
+                onChange={(e) => set({ weight: e.target.value, weightEdited: true })}
               />
             </div>
             <div>

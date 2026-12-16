@@ -7,7 +7,12 @@ export function holdsOnDay(key: string, holds: readonly Hold[]) {
   const start = Date.parse(toOccurredAt(`${key}T00:00`));
   const end = start + DAY;
   return holds.filter((hold) => {
-    const endsAt = visibleHoldEnd(hold);
+    let endsAt = visibleHoldEnd(hold);
+    if (hold.status === "failed" && hold.firstRecordAt != null && hold.firstRecordAt > endsAt) {
+      // A corrected failure date can move later than the original stop.
+      const nextStart = holds.reduce((earliest, other) => other.id > hold.id ? Math.min(earliest, other.startedAt) : earliest, Infinity);
+      endsAt = Math.min(hold.deadline, hold.firstRecordAt, nextStart);
+    }
     // A start and a stamp can share the same millisecond. Keep that starting day visible.
     if (endsAt === hold.startedAt) return start <= endsAt && endsAt < end;
     return hold.startedAt < end && endsAt > start;

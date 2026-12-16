@@ -47,16 +47,21 @@ export async function recordImpact(
   if (occurredAt != null && occurredAt === before?.occurredAt.getTime()) {
     return { holdId: before.supportHoldId, hold: undefined, token: null, message: null, blocked: false, kind: null };
   }
-  const hold = occurredAt == null ? undefined : await findHold(db, dataset, occurredAt);
+  const previous = before?.supportHoldId ?? null;
+  const [previousHold] = previous == null ? [] : await db.select().from(supportHolds)
+    .where(and(eq(supportHolds.id, previous), eq(supportHolds.dataset, dataset))).limit(1);
+  // A failed hold's actual end is the original failure time. A correction can
+  // keep that link within the planned window unless a different hold covers it.
+  const withinOriginal = occurredAt != null && previousHold != null &&
+    previousHold.startedAt <= occurredAt && occurredAt < previousHold.deadline;
+  const actual = occurredAt == null ? undefined : await findHold(db, dataset, occurredAt);
+  const hold = actual ?? (withinOriginal ? previousHold : undefined);
   if (hold && occurredAt != null && occurredAt > now) {
     return { holdId: hold.id, hold, token: null, message: "この日時はおあずけ期間中です。実際にととのってから記録してください。", blocked: true, kind: null };
   }
-  const previous = before?.supportHoldId ?? null;
   const holdId = hold?.id ?? null;
   if (holdId === previous) return { holdId, hold, token: null, message: null, blocked: false, kind: null };
 
-  const [previousHold] = previous == null ? [] : await db.select().from(supportHolds)
-    .where(and(eq(supportHolds.id, previous), eq(supportHolds.dataset, dataset))).limit(1);
   const [existing] = hold ? await db.select({ id: records.id }).from(records)
     .where(and(eq(records.dataset, dataset), eq(records.supportHoldId, hold.id))).limit(1) : [];
   const token = JSON.stringify([

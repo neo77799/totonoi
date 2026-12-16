@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dailyCheckInDay, jstCalendarDay, type DailyIntention } from "../../../server/src/daily/day";
+import { DAILY_CLAIM_LEASE_MS, dailyCheckInDay, jstCalendarDay, type DailyIntention } from "../../../server/src/daily/day";
 import { api, type ApiResponse } from "../api";
 import type { Mode } from "../records/types";
+import { clearClaimToken, lockClaim, readClaimToken, storeClaimToken } from "./claimStorage";
 import type { DailyAnswers } from "./model";
 
 const dayMs = 86_400_000;
 export const dailyCheckInQueryKey = (mode: Mode) => ["dailyCheckIn", mode] as const;
 type Snapshot = ApiResponse<typeof api, "getDailyCheckIn"> & { receivedAt: number; offset: number };
-type Claim = { mode: Mode; day: string; token: string };
+type Claim = { mode: Mode; day: string; token: string; release: () => void };
 
 export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   mode: Mode;
@@ -26,7 +27,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   const snapshot = status.data;
   const offset = snapshot?.offset ?? 0;
   const [clock, setClock] = useState(Date.now);
-  const [visit, setVisit] = useState(Date.now);
+  const [visit, setVisit] = useState(0);
   const [visible, setVisible] = useState(() => !document.hidden);
   const [claims, setClaims] = useState<Partial<Record<Mode, Claim>>>({});
   const claim = claims[mode];
@@ -34,6 +35,9 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   const inFlight = useRef(new Set<string>());
   const retryTokens = useRef(new Map<string, string>());
   const failedVisit = useRef(new Map<string, number>());
+  const closedVisit = useRef(new Map<string, number>());
+  const held = useRef(new Map<Mode, Claim>());
+  const mounted = useRef(false);
   const [error, setError] = useState("");
   const [intentionError, setIntentionError] = useState("");
 
@@ -47,8 +51,18 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   function enterHome() {
     const time = Date.now();
     setClock(time);
-    setVisit(time);
+    setVisit((previous) => previous + 1);
   }
+
+  useEffect(() => {
+    mounted.current = true;
+    const locks = held.current;
+    return () => {
+      mounted.current = false;
+      for (const claim of locks.values()) claim.release();
+      locks.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (enabled) enterHome();
@@ -92,35 +106,79 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     if (dialogVisible && claim) displayed.current.add(claim.token);
   }, [claim, dialogVisible]);
 
+  const claimAvailableAt = current?.status === "claimed" ? current.claimAvailableAt : null;
+  useEffect(() => {
+    if (!enabled || !canOpen || !visible || claim || claimAvailableAt == null || closedVisit.current.get(`${mode}:${day}`) === visit) return;
+    const timer = window.setTimeout(() => {
+      enterHome();
+      void client.invalidateQueries({ queryKey: dailyCheckInQueryKey(mode) });
+    }, Math.max(50, claimAvailableAt - (Date.now() + offset) + 50));
+    return () => window.clearTimeout(timer);
+  }, [canOpen, claim, claimAvailableAt, client, day, enabled, mode, offset, visible, visit]);
+
   useEffect(() => {
     if (!enabled || !canOpen || !visible || claim || !current || status.isFetching) return;
     const id = `${mode}:${day}`;
-    if (inFlight.current.has(id) || failedVisit.current.get(id) === visit) return;
-    const previousToken = retryTokens.current.get(id);
+    if (inFlight.current.has(id) || failedVisit.current.get(id) === visit || closedVisit.current.get(id) === visit) return;
+    const previousToken = retryTokens.current.get(id) ?? readClaimToken(mode, day);
     if (current.status !== "available" && !(current.status === "claimed" && previousToken)) return;
-    const token = previousToken ?? crypto.randomUUID();
-    retryTokens.current.set(id, token);
     inFlight.current.add(id);
-    void api.claimDailyCheckIn({ dataset: mode, day, token }).then(({ claimed }) => {
-      retryTokens.current.delete(id);
-      if (claimed) {
-        // Retain a claim that arrives during another dialog or while the screen is hidden.
-        setClaims((previous) => ({ ...previous, [mode]: { mode, day, token } }));
+    async function acquire() {
+      const release = await lockClaim(mode, day);
+      if (!release) { failedVisit.current.set(id, visit); return; }
+      try {
+        if (!mounted.current || held.current.has(mode)) return;
+        // Read after locking so the previous tab can finish storing its token before we reuse it.
+        const token = retryTokens.current.get(id) ?? readClaimToken(mode, day) ?? previousToken ?? crypto.randomUUID();
+        retryTokens.current.set(id, token);
+        storeClaimToken(mode, day, token);
+        const { claimed } = await api.claimDailyCheckIn({ dataset: mode, day, token });
+        if (!mounted.current || !claimed || held.current.has(mode)) {
+          failedVisit.current.set(id, visit);
+          void client.invalidateQueries({ queryKey: dailyCheckInQueryKey(mode) });
+          return;
+        }
+        retryTokens.current.delete(id);
+        const acquired = { mode, day, token, release };
+        held.current.set(mode, acquired);
+        setClaims((previous) => ({ ...previous, [mode]: acquired }));
         client.setQueryData<Snapshot>(dailyCheckInQueryKey(mode), (old) => old?.day === day ? { ...old, status: "claimed" } : old);
-      } else {
-        failedVisit.current.set(id, visit);
-        void client.invalidateQueries({ queryKey: dailyCheckInQueryKey(mode) });
+      } finally {
+        if (held.current.get(mode)?.release !== release) release();
       }
-    }).catch(() => {
-      // Retry with the same token on the next visible visit if the response was lost.
+    }
+    void acquire().catch(() => {
       failedVisit.current.set(id, visit);
     }).finally(() => inFlight.current.delete(id));
   }, [canOpen, claim, client, current?.status, day, enabled, mode, status.isFetching, visible, visit]);
 
+  function releaseClaim(current: Claim) {
+    if (held.current.get(current.mode) !== current) return;
+    current.release();
+    held.current.delete(current.mode);
+    displayed.current.delete(current.token);
+    setClaims((previous) => ({ ...previous, [current.mode]: undefined }));
+  }
+
   useEffect(() => {
     if (!claim || claim.day === day || displayed.current.has(claim.token)) return;
-    setClaims((previous) => ({ ...previous, [mode]: undefined }));
-  }, [claim, day, mode]);
+    releaseClaim(claim);
+  }, [claim, day]);
+
+  // An open dialog keeps presenting the same consultation across midnight or 06:00.
+  // Closing or reloading relinquishes its browser lock; the server lease fences other browsers.
+  useEffect(() => {
+    if (!claim) return;
+    const renew = () => {
+      void api.claimDailyCheckIn({ dataset: claim.mode, day: claim.day, token: claim.token }).then(({ claimed }) => {
+        if (claimed || held.current.get(claim.mode) !== claim) return;
+        releaseClaim(claim);
+        void client.invalidateQueries({ queryKey: dailyCheckInQueryKey(claim.mode) });
+      }).catch(() => { /* A later heartbeat or the save can still use this token. */ });
+    };
+    const timer = window.setInterval(renew, DAILY_CLAIM_LEASE_MS / 4);
+    return () => window.clearInterval(timer);
+  }, [claim, client]);
 
   const finish = useMutation({
     mutationFn: async ({ claim: answerClaim, answers }: { claim: Claim; answers?: DailyAnswers }) => {
@@ -129,10 +187,10 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     },
     onMutate: () => setError(""),
     onSuccess: async (_result, { claim: answerClaim, answers }) => {
-      displayed.current.delete(answerClaim.token);
-      setClaims((previous) => ({ ...previous, [answerClaim.mode]: undefined }));
+      clearClaimToken(answerClaim.mode, answerClaim.day, answerClaim.token);
       client.setQueryData<Snapshot>(dailyCheckInQueryKey(answerClaim.mode), (old) => old?.day === answerClaim.day
         ? { ...old, status: answers ? "saved" : "skipped", intention: answers?.intention ?? null } : old);
+      releaseClaim(answerClaim);
       await Promise.all([client.invalidateQueries({ queryKey: dailyCheckInQueryKey(answerClaim.mode) }), answers && invalidateRecords()]);
     },
     onError: async (cause) => {
@@ -157,6 +215,13 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     day, calendarDay, intention: current?.intention ?? null, claim, dialogVisible, getNow, enterHome,
     submit: (answers: DailyAnswers) => { if (claim && !finish.isPending) finish.mutate({ claim, answers }); },
     skip: () => { if (claim && !finish.isPending) finish.mutate({ claim }); },
+    close: () => {
+      if (!claim || finish.isPending) return;
+      closedVisit.current.set(`${claim.mode}:${claim.day}`, visit);
+      setError("");
+      releaseClaim(claim);
+      void client.invalidateQueries({ queryKey: dailyCheckInQueryKey(claim.mode) });
+    },
     busy: finish.isPending, error,
     changeIntention: (intention: DailyIntention) => { if (current?.intention && !change.isPending) change.mutate({ date: current.day, intention, dataset: mode }); },
     changing: change.isPending, intentionError,

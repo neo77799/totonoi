@@ -5,15 +5,21 @@ import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: WeightItem[], today: string) {
   const monthChart = useMemo(() => {
     const out: { label: string; count: number; urgeCount: number; current: boolean }[] = [];
+    const months = new Map<string, (typeof out)[number]>();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - i, 1);
       const prefix = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-      out.push({
-        label: `${d.getMonth() + 1}月`,
-        count: records.filter((r) => dateKey(new Date(r.occurredAt)).startsWith(prefix)).length,
-        urgeCount: urges.filter((u) => dateKey(new Date(u.occurredAt)).startsWith(prefix)).length,
-        current: i === 0,
-      });
+      const month = { label: `${d.getMonth() + 1}月`, count: 0, urgeCount: 0, current: i === 0 };
+      months.set(prefix, month);
+      out.push(month);
+    }
+    for (const record of records) {
+      const month = months.get(dateKey(new Date(record.occurredAt)).slice(0, 7));
+      if (month) month.count++;
+    }
+    for (const urge of urges) {
+      const month = months.get(dateKey(new Date(urge.occurredAt)).slice(0, 7));
+      if (month) month.urgeCount++;
     }
     return out;
   }, [records, urges, today]);

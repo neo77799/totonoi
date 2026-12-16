@@ -19,7 +19,7 @@ export function useRecordsQuery() {
   const query = useQuery({ queryKey: ["all", effectiveMode], queryFn: () => api.listAll({ dataset: effectiveMode }) });
   useEffect(() => {
     if (mode === null && query.data) {
-      setMode(query.data.counts.prod > 0 ? "prod" : "test");
+      setMode(query.data.hasProdData ? "prod" : "test");
     }
   }, [mode, query.data]);
   const invalidate = async () => {

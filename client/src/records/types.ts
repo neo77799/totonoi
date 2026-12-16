@@ -22,6 +22,7 @@ export type FormState = {
   pleasure: number | null;
   memo: string;
   weight: string;
+  weightEdited?: boolean;
 };
 
 export type UrgeFormState = { id: number | null; datetime: string; showDatetime: boolean };

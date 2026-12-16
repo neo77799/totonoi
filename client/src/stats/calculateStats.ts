@@ -1,17 +1,21 @@
 import { dateKey, diffDays, fmtShortDate } from "../records/dates";
 import type { RecordItem, UrgeItem } from "../records/types";
 
+const hourMs = 3_600_000;
+const dayMs = 24 * hourMs;
+
 export function calculateStats(
   records: RecordItem[],
   urges: UrgeItem[],
   byDate: Map<string, RecordItem[]>,
   today: string,
+  now = Date.now(),
 ) {
   const distinctDays = [...byDate.keys()].sort();
   const lastDay = distinctDays[distinctDays.length - 1];
   const sinceLast = lastDay ? diffDays(lastDay, today) : null;
   const monthPrefix = today.slice(0, 7);
-  const monthCount = records.filter((r) => dateKey(new Date(r.occurredAt)).startsWith(monthPrefix)).length;
+  const monthCount = distinctDays.reduce((total, date) => total + (date.startsWith(monthPrefix) ? byDate.get(date)?.length ?? 0 : 0), 0);
   const todayCount = byDate.get(today)?.length ?? 0;
   const gaps: { label: string; days: number }[] = [];
   for (let i = 1; i < distinctDays.length; i++) {
@@ -21,10 +25,10 @@ export function calculateStats(
   }
   const avgGap = gaps.length ? gaps.reduce((s, g) => s + g.days, 0) / gaps.length : null;
   const longestGap = gaps.length ? Math.max(...gaps.map((g) => g.days)) : null;
-  const last28 = records.filter((r) => {
-    const d = diffDays(dateKey(new Date(r.occurredAt)), today);
-    return d >= 0 && d < 28;
-  }).length;
+  const last28 = distinctDays.reduce((total, date) => {
+    const daysAgo = diffDays(date, today);
+    return total + (daysAgo >= 0 && daysAgo < 28 ? byDate.get(date)?.length ?? 0 : 0);
+  }, 0);
   const firstDay = distinctDays[0];
   const spanDays = firstDay ? Math.min(28, Math.max(7, diffDays(firstDay, today) + 1)) : 28;
   const amounts = records.map((r) => r.amount).filter((v): v is number => v != null);
@@ -33,7 +37,12 @@ export function calculateStats(
   const selfCount = records.filter((r) => r.partner === "self").length;
   const partnerCount = records.filter((r) => r.partner === "partner").length;
   /* ほてほてまわりの集計 */
-  const todayUrges = urges.filter((u) => dateKey(new Date(u.occurredAt)) === today);
+  const timedUrges = urges.map(({ occurredAt, level }) => {
+    const date = new Date(occurredAt);
+    return { level, time: date.getTime(), day: dateKey(date) };
+  })
+    .sort((a, b) => a.time - b.time);
+  const todayUrges = timedUrges.filter((urge) => urge.day === today);
   const avgUrgeLevel = avg(urges.map((u) => u.level));
   /* ブランク日数（前回ととのいから何日目か）とほてほて度の平均 */
   const blankBuckets = [
@@ -42,13 +51,42 @@ export function calculateStats(
     { label: "4〜6日", min: 4, max: 6, levels: [] as number[] },
     { label: "7日〜", min: 7, max: Infinity, levels: [] as number[] },
   ];
-  for (const u of urges) {
-    const urgeTime = new Date(u.occurredAt).getTime();
-    const prev = [...records].reverse().find((r) => new Date(r.occurredAt).getTime() <= urgeTime);
-    if (!prev) continue;
-    const blank = diffDays(dateKey(new Date(prev.occurredAt)), dateKey(new Date(u.occurredAt)));
-    const bucket = blankBuckets.find((b) => blank >= b.min && blank <= b.max);
-    if (bucket) bucket.levels.push(u.level);
+  const recordTimes = records.map((record) => Date.parse(record.occurredAt)).sort((a, b) => a - b);
+  const waitHours: number[] = [];
+  let within24 = 0;
+  let within24Total = 0;
+  let nextWaitUpdate = Infinity;
+  let nextIndex = 0;
+  let next = recordTimes[nextIndex];
+  let previousRecordDay: string | undefined;
+  for (const { time, day, level } of timedUrges) {
+    if (time > now) {
+      nextWaitUpdate = Math.min(nextWaitUpdate, time);
+      break;
+    }
+    let previous: number | undefined;
+    // A record at the exact urge time counts as previous. The next one must be later.
+    while (next != null && next <= time) {
+      previous = next;
+      next = recordTimes[++nextIndex];
+    }
+    if (previous != null) previousRecordDay = dateKey(new Date(previous));
+    if (previousRecordDay) {
+      const blank = diffDays(previousRecordDay, day);
+      const bucket = blankBuckets.find((bucket) => blank >= bucket.min && blank <= bucket.max);
+      bucket?.levels.push(level);
+    }
+
+    if (next != null && next <= now) {
+      waitHours.push((next - time) / hourMs);
+      if (next - time <= dayMs) within24++;
+      within24Total++;
+    } else {
+      const deadline = time + dayMs;
+      if (deadline <= now) within24Total++;
+      else nextWaitUpdate = Math.min(nextWaitUpdate, deadline);
+      if (next != null) nextWaitUpdate = Math.min(nextWaitUpdate, next);
+    }
   }
   const blankVsUrge = blankBuckets.map((b) => ({
     label: b.label,
@@ -58,15 +96,6 @@ export function calculateStats(
       : "記録なし",
     count: b.levels.length,
   }));
-  /* ほてほてから次にととのうまでの時間 */
-  const waitHours: number[] = [];
-  let pendingUrges = 0;
-  for (const u of urges) {
-    const urgeTime = new Date(u.occurredAt).getTime();
-    const next = records.find((r) => new Date(r.occurredAt).getTime() > urgeTime);
-    if (next) waitHours.push((new Date(next.occurredAt).getTime() - urgeTime) / 3600000);
-    else pendingUrges += 1;
-  }
   const waitBuckets = [
     { label: "〜3時間", max: 3 },
     { label: "3〜12時間", max: 12 },
@@ -77,11 +106,11 @@ export function calculateStats(
     label: b.label,
     count: waitHours.filter((h) => h <= b.max && (i === 0 || h > (arr[i - 1]?.max ?? 0))).length,
   }));
-  const within24 = waitHours.filter((h) => h <= 24).length;
-  const sortedWaits = [...waitHours].sort((a, b) => a - b);
-  const medianWait = sortedWaits.length
-    ? sortedWaits[Math.floor(sortedWaits.length / 2)] ?? null
-    : null;
+  waitHours.sort((a, b) => a - b);
+  const middle = Math.floor(waitHours.length / 2);
+  const upperMiddle = waitHours[middle];
+  const lowerMiddle = waitHours[Math.floor((waitHours.length - 1) / 2)];
+  const medianWait = upperMiddle == null || lowerMiddle == null ? null : (upperMiddle + lowerMiddle) / 2;
   return {
     sinceLast,
     monthCount,
@@ -102,8 +131,9 @@ export function calculateStats(
     blankVsUrge,
     waitBuckets,
     waitCount: waitHours.length,
-    pendingUrges,
-    within24Rate: waitHours.length ? within24 / waitHours.length : null,
+    within24Rate: within24Total ? within24 / within24Total : null,
+    within24Total,
+    nextWaitUpdate,
     medianWait,
   };
 }
