@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { TestPresetId } from "../../../server/src/test-data/presets";
 import { api } from "../api";
 import { counselingQueryKey } from "../counseling/useCounseling";
 import { dailyCheckInQueryKey } from "../daily/useDailyCheckIn";
 import type { Reaction, ReactionDetail } from "../mascot/types";
+import { otomoQueryKey } from "../otomo/OtomoProvider";
 import { localInputValue, toOccurredAt } from "./dates";
 import type { FormState, Mode, RecordItem, UrgeItem } from "./types";
 import type { ConfirmHoldImpact } from "../support/useHoldConfirmation";
@@ -12,7 +14,7 @@ import { remaining } from "../support/model";
 
 export function useRecordMutations({
   effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
-  closeDay, closeRecord, closeUrge, closeWeight, closeSettings,
+  closeDay, closeRecord, closeUrge, closeWeight, onTestReset,
   setSheetError, setUrgeError, setWeightError, confirmHold,
 }: {
   effectiveMode: Mode;
@@ -25,7 +27,7 @@ export function useRecordMutations({
   closeRecord: () => void;
   closeUrge: () => void;
   closeWeight: () => void;
-  closeSettings: () => void;
+  onTestReset: (preset: TestPresetId) => void;
   setSheetError: (error: string) => void;
   setUrgeError: (error: string) => void;
   setWeightError: (error: string) => void;
@@ -201,17 +203,16 @@ export function useRecordMutations({
   });
 
   const resetTest = useMutation({
-    mutationFn: () => api.resetTestData({}),
-    onSuccess: async () => {
-      closeSettings();
-      showToast("検証データをサンプルに戻しました");
+    mutationFn: (preset: TestPresetId) => api.resetTestData({ preset }),
+    onSuccess: async (_response, preset) => {
       await Promise.all([
+        invalidate(),
         queryClient.invalidateQueries({ queryKey: counselingQueryKey("test") }),
         queryClient.invalidateQueries({ queryKey: dailyCheckInQueryKey("test") }),
+        queryClient.invalidateQueries({ queryKey: otomoQueryKey("test") }),
       ]);
+      onTestReset(preset);
     },
-    onError: () => showToast("初期化に失敗しました。"),
-    onSettled: invalidate,
   });
 
   return { saveUrge, removeUrge, undoUrge, stamp, undoStamp, save, remove, saveDayWeight, saveTodayWeight, deleteTodayWeight, resetTest };

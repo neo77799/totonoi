@@ -8,7 +8,8 @@ import { companionKindField, shopDetailsField, shopDetailsSchema } from "./recor
 import { INSPIRATIONS } from "./record-inspiration";
 import { otomoActions } from "./otomo-settings";
 import * as schema from "./schema";
-import { initializeTestSamples, restoreTestSamples } from "./test-data/seed";
+import { TEST_PRESET_IDS } from "./test-data/presets";
+import { initializeTestSamples, readTestPreset, restoreTestSamples } from "./test-data/seed";
 import { supportActions } from "./support/actions";
 import { findRecord, recordImpact, undoHoldRecord, verifyImpact } from "./support/holds";
 import { parseDate, removeRecord, writeRecord } from "./support/records";
@@ -17,6 +18,7 @@ import { otomoId } from "./support/types";
 import { saveWeight } from "./weights";
 
 const datasetEnum = z.enum(["prod", "test"]);
+const testPresetEnum = z.enum(TEST_PRESET_IDS);
 const inspirationEnum = z.enum(INSPIRATIONS);
 
 const rank = z.number().int().min(1).max(5).nullable().optional();
@@ -118,6 +120,7 @@ export const Actions = {
       weights: z.array(z.object({ date: z.string(), kg: z.number() })),
       counts: z.object({ prod: z.number(), test: z.number() }),
       hasProdData: z.boolean(),
+      testPreset: testPresetEnum,
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -161,6 +164,7 @@ export const Actions = {
         weights: ws.map((w) => ({ date: w.date, kg: w.kg })),
         counts,
         hasProdData,
+        testPreset: await readTestPreset(db),
       };
     },
   }),
@@ -177,10 +181,10 @@ export const Actions = {
   }),
 
   resetTestData: defineAction({
-    description: "検証データの記録と体重をすべて消して、サンプル記録を入れ直します。本番データには触れません。",
-    request: z.object({}),
+    description: "検証データを選択したシナリオの初期状態に戻します。",
+    request: z.object({ preset: testPresetEnum.optional() }),
     response: z.object({ ok: z.boolean() }),
-    async handler(ctx) {
+    async handler(ctx, { preset = "standard" }) {
       const db = ctx.db<typeof schema>();
       await db.transaction(async (tx) => {
         await tx.delete(schema.counselingEntries).where(eq(schema.counselingEntries.dataset, "test"));
@@ -191,7 +195,8 @@ export const Actions = {
         await tx.delete(schema.supportHolds).where(eq(schema.supportHolds.dataset, "test"));
         await tx.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
         await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
-        await restoreTestSamples(tx);
+        await tx.delete(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "test"));
+        await restoreTestSamples(tx, preset);
       });
       ctx.invalidateQueries();
       return { ok: true };

@@ -1,22 +1,12 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { jstCalendarDay } from "../daily/day";
 import * as schema from "../schema";
 import type { database, SupportDatabase } from "../support/database";
+import { TEST_PRESET_IDS, type TestPresetId } from "./presets";
+import { seedScenario } from "./scenarios";
 
 /* ---------- 検証データのサンプル ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
-function tokyoTodayKey(): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Tokyo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-      .formatToParts(new Date())
-      .map((p) => [p.type, p.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
 function shiftKey(key: string, days: number): string {
   const d = new Date(`${key}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -81,6 +71,7 @@ const SAMPLE_URGES: { offset: number; time: string; level: number }[] = [
 
 const recordFlag = "test_seeded";
 const urgeFlag = "test_urges_seeded";
+const testPresetKey = "test_preset";
 const seedFlags = [recordFlag, urgeFlag].map((key) => ({ key, value: "1" }));
 
 async function seedTestRecords(db: SupportDatabase, today: string) {
@@ -115,7 +106,7 @@ async function seedMissingTestData(tx: SupportDatabase) {
   const created = await tx.insert(schema.meta).values(seedFlags).onConflictDoNothing().returning({ key: schema.meta.key });
   if (!created.length) return false;
 
-  const today = tokyoTodayKey();
+  const today = jstCalendarDay(Date.now());
   if (created.some(({ key }) => key === recordFlag)) await seedTestRecords(tx, today);
   if (created.some(({ key }) => key === urgeFlag)) await seedTestUrges(tx, today);
   return true;
@@ -144,9 +135,20 @@ export async function initializeTestSamples(db: ReturnType<typeof database>) {
   return db.transaction(seedMissingTestData);
 }
 
-export async function restoreTestSamples(tx: SupportDatabase) {
-  const today = tokyoTodayKey();
-  await seedTestRecords(tx, today);
-  await seedTestUrges(tx, today);
+export async function readTestPreset(db: SupportDatabase): Promise<TestPresetId> {
+  const [saved] = await db.select({ value: schema.meta.value }).from(schema.meta).where(eq(schema.meta.key, testPresetKey));
+  return TEST_PRESET_IDS.find((id) => id === saved?.value) ?? "standard";
+}
+
+export async function restoreTestSamples(tx: SupportDatabase, preset: TestPresetId) {
+  const now = Date.now();
+  if (preset === "standard" || preset === "history") {
+    const today = jstCalendarDay(now);
+    await seedTestRecords(tx, today);
+    await seedTestUrges(tx, today);
+  }
+  await seedScenario(tx, preset, now);
   await tx.insert(schema.meta).values(seedFlags).onConflictDoNothing();
+  await tx.insert(schema.meta).values({ key: testPresetKey, value: preset })
+    .onConflictDoUpdate({ target: schema.meta.key, set: { value: preset } });
 }

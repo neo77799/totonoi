@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
+import { TEST_PRESETS, type TestPresetId } from "../../server/src/test-data/presets";
 import { CalendarScreen } from "./calendar/CalendarScreen";
 import { calendarHoldLabel, failedHoldDays, holdFailureLabel, holdsOnDay } from "./calendar/holdPeriods";
 import { useCalendar } from "./calendar/useCalendar";
@@ -47,6 +48,7 @@ export function App() {
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [testPresetRevision, setTestPresetRevision] = useState(0);
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
@@ -82,7 +84,7 @@ export function App() {
   const { saveUrge, removeUrge, undoUrge, stamp, undoStamp, save, remove, saveDayWeight, saveTodayWeight, deleteTodayWeight, resetTest } =
     useRecordMutations({
       effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
-      closeDay, closeRecord, closeUrge, closeWeight, closeSettings,
+      closeDay, closeRecord, closeUrge, closeWeight, onTestReset: openTestPreset,
       setSheetError, setUrgeError, setWeightError, confirmHold: confirm,
     });
 
@@ -102,6 +104,16 @@ export function App() {
     persistMode(m);
     showToast(m === "test" ? "検証データを表示しています" : "本番データを表示しています");
   };
+
+  function openTestPreset(preset: TestPresetId) {
+    setTestPresetRevision((revision) => revision + 1);
+    setOpenHold(false);
+    switchMode("test");
+    goToToday();
+    setTab(preset === "timer" ? "support" : preset === "history" ? "calendar" : "home");
+    const option = TEST_PRESETS.find(({ id }) => id === preset);
+    if (option) showToast(`検証シナリオ「${option.label}」に切り替えました`);
+  }
 
   const openDay = (key: string) => {
     setSelected(key);
@@ -140,7 +152,10 @@ export function App() {
         </svg>
 
         <main className="mx-auto w-full max-w-2xl px-4 pb-32">
-          <AppHeader mode={effectiveMode} onHide={() => setHidden(true)} onSettings={() => setSettingsOpen(true)} />
+            <AppHeader mode={effectiveMode} onHide={() => setHidden(true)} onSettings={() => {
+              resetTest.reset();
+              setSettingsOpen(true);
+            }} />
           <RecordsStatus loading={query.isPending || mode === null} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
           {tab === "home" && !ready && activeHold && (
@@ -176,7 +191,8 @@ export function App() {
 
           {tab === "support" && mode !== null && (
             support.data ? (
-              <SupportScreen key={effectiveMode} mode={effectiveMode} data={support.data} offset={support.data.offset}
+              <SupportScreen key={effectiveMode === "test" ? `test-${testPresetRevision}` : "prod"}
+                mode={effectiveMode} data={support.data} offset={support.data.offset}
                 openHold={openHold} onOpenRest={(onFinished) => setRest({ onFinished })}
                 records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
@@ -238,8 +254,14 @@ export function App() {
             onHideOnOpen={changeHideOnOpen}
             counts={query.data?.counts}
             resetting={resetTest.isPending}
+            testPreset={query.data?.testPreset ?? "standard"}
+            testResetError={resetTest.isError ? "検証データを入れ替えられませんでした。もう一度お試しください。" : ""}
             onMode={switchMode}
-            onReset={() => resetTest.mutate()}
+            onReset={(preset) => {
+              if (resetTest.isPending) return;
+              daily.discardDraft("test");
+              resetTest.mutate(preset);
+            }}
             onClose={closeSettings}
           />
         )}

@@ -19,9 +19,11 @@ const Context = createContext<Catalog>({
   reload: async () => {}, save: async () => {},
 });
 
+export const otomoQueryKey = (mode: Mode) => ["otomo", mode] as const;
+
 export function OtomoProvider({ mode, children }: { mode: Mode; children: ReactNode }) {
   const queryClient = useQueryClient();
-  const key = ["otomo", mode] as const;
+  const key = otomoQueryKey(mode);
   const query = useQuery({ queryKey: key, queryFn: () => api.listOtomo({ dataset: mode }) });
   return (
     <Context.Provider value={{

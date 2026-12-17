@@ -37,6 +37,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   const failedVisit = useRef(new Map<string, number>());
   const closedVisit = useRef(new Map<string, number>());
   const held = useRef(new Map<Mode, Claim>());
+  const claimGeneration = useRef({ prod: 0, test: 0 });
   const mounted = useRef(false);
   const [error, setError] = useState("");
   const [intentionError, setIntentionError] = useState("");
@@ -123,16 +124,18 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     const previousToken = retryTokens.current.get(id) ?? readClaimToken(mode, day);
     if (current.status !== "available" && !(current.status === "claimed" && previousToken)) return;
     inFlight.current.add(id);
+    const generation = claimGeneration.current[mode];
     async function acquire() {
       const release = await lockClaim(mode, day);
       if (!release) { failedVisit.current.set(id, visit); return; }
       try {
-        if (!mounted.current || held.current.has(mode)) return;
+        if (!mounted.current || held.current.has(mode) || claimGeneration.current[mode] !== generation) return;
         // Read after locking so the previous tab can finish storing its token before we reuse it.
         const token = retryTokens.current.get(id) ?? readClaimToken(mode, day) ?? previousToken ?? crypto.randomUUID();
         retryTokens.current.set(id, token);
         storeClaimToken(mode, day, token);
         const { claimed } = await api.claimDailyCheckIn({ dataset: mode, day, token });
+        if (claimGeneration.current[mode] !== generation) return;
         if (!mounted.current || !claimed || held.current.has(mode)) {
           failedVisit.current.set(id, visit);
           void client.invalidateQueries({ queryKey: dailyCheckInQueryKey(mode) });
@@ -170,6 +173,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   useEffect(() => {
     if (!claim) return;
     const renew = () => {
+      if (held.current.get(claim.mode) !== claim) return;
       void api.claimDailyCheckIn({ dataset: claim.mode, day: claim.day, token: claim.token }).then(({ claimed }) => {
         if (claimed || held.current.get(claim.mode) !== claim) return;
         releaseClaim(claim);
@@ -213,6 +217,20 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
 
   return {
     day, calendarDay, intention: current?.intention ?? null, claim, dialogVisible, getNow, enterHome,
+    discardDraft: (dataset: Mode) => {
+      claimGeneration.current[dataset]++;
+      const active = held.current.get(dataset);
+      if (active) releaseClaim(active);
+      for (const entries of [retryTokens.current, failedVisit.current, closedVisit.current]) {
+        for (const key of entries.keys()) {
+          if (key.startsWith(`${dataset}:`)) entries.delete(key);
+        }
+      }
+      if (dataset === mode) {
+        setError("");
+        setIntentionError("");
+      }
+    },
     submit: (answers: DailyAnswers) => { if (claim && !finish.isPending) finish.mutate({ claim, answers }); },
     skip: () => { if (claim && !finish.isPending) finish.mutate({ claim }); },
     close: () => {
