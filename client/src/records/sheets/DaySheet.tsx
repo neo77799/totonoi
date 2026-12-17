@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { dailyUrgeAverage } from "../../calendar/calendarDay";
 import { FutureConfirm } from "../../components/FutureConfirm";
 import { FlameIcon } from "../../components/markers";
 import { fmtDate, localInputValue } from "../dates";
@@ -49,6 +50,7 @@ export function DaySheet({
   const hasRecords = records.length > 0;
   const isFuture = form.datetime > localInputValue(new Date());
   const dayItems = buildTimeline(records, urges);
+  const urgeAverage = dailyUrgeAverage(urges);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true" aria-label={`${fmtDate(date)}の記録`}>
       <button type="button" aria-label="閉じる" className="absolute inset-0 h-full w-full" onClick={onClose} />
@@ -63,6 +65,7 @@ export function DaySheet({
         </div>
         <div className="overflow-y-auto px-5 pb-2">
           {holdLabel && <p className="my-2 rounded-xl bg-[var(--hold-panel)] px-3 py-2 text-sm font-bold">{holdLabel}</p>}
+          {urgeAverage !== undefined && <p className="my-2 text-sm text-[var(--dim)]">ほてほて平均 <strong className="tabular-nums text-[var(--text)]">Lv{urgeAverage}</strong></p>}
           {dayItems.length > 0 ? (
             <>
               <TimelineList items={dayItems} onEdit={onEdit} onEditUrge={onEditUrge} />

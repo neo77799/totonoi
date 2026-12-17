@@ -68,7 +68,7 @@ export function App() {
   }, [hidden, holdMessage]);
 
   const today = dateKey(new Date());
-  const { monthCursor, selected, setSelected, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday } = useCalendar(today);
+  const { monthCursor, selected, setSelected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
   const { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats } =
     useRecordData(query.data, today);
   const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights);
@@ -116,9 +116,8 @@ export function App() {
   }
 
   const openDay = (key: string) => {
-    setSelected(key);
     setSheetError("");
-    setDayOpen(true);
+    selectDay(key);
   };
 
   const openHoldDetails = () => {
@@ -212,6 +211,8 @@ export function App() {
               weightByDate={weightByDate}
               holds={holds}
               offset={timeOffset}
+              view={view}
+              onView={setView}
               onToday={goToToday}
               onMoveMonth={moveMonth}
               onSelect={openDay}
