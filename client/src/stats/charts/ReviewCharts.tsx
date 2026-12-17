@@ -1,22 +1,19 @@
 import type { RecordItem } from "../../records/types";
 import { duration, formatSupportDate, type SupportData } from "../../support/model";
-import { dayMs, holdRows, otomoCounts, recordPoints, sessionRows, type Range } from "../reviewData";
+import { dayMs, holdRows, otomoCounts, sessionRows, type Range } from "../reviewData";
 import { ChartCard } from "./ChartCard";
-import { RankTimeline } from "./RankTimeline";
+import { RatingReview } from "./RatingReview";
 
 const percent = (part: number, total: number) => total ? 100 * part / total : 0;
 
 export function TotonoiReview({ records, range }: { records: RecordItem[]; range: Range }) {
-  const amount = recordPoints(records, "amount");
-  const pleasure = recordPoints(records, "pleasure");
   const groups = otomoCounts(records);
   const max = Math.max(0, ...groups.map((group) => group.total));
   const otomoTotal = groups.reduce((total, group) => total + group.total, 0);
   const otomoEntered = groups.reduce((total, group) => total + (group.entered ? group.total : 0), 0);
   return (
     <section aria-label="ととのいの振り返り" className="mt-4 grid gap-4">
-      <RankTimeline title="量の推移" points={amount} total={records.length} range={range} color="var(--drop)" />
-      <RankTimeline title="気持ちよさの推移" points={pleasure} total={records.length} range={range} color="var(--accent-deep)" />
+      <RatingReview records={records} range={range} />
       <ChartCard title="おとも別の記録" description={`おともを入力 ${otomoEntered}件 / 対象 ${otomoTotal}件`}
         table={groups.length ? { columns: ["おとも（記録時の名前）", "回数", "量の入力", "気持ちよさの入力"], rows: groups.map((group) => [
           [...group.labels].map(([label, count]) => group.labels.size > 1 ? `${label}（${count}回）` : label).join("、"),

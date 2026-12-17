@@ -2,21 +2,9 @@ import { useState } from "react";
 import { CartesianGrid, Scatter, ScatterChart, XAxis, YAxis } from "recharts";
 import { dateKey } from "../../records/dates";
 import { formatSupportDate } from "../../support/model";
-import { dayMs, type GraphPoint, type Range } from "../reviewData";
+import { ratingLevels, type GraphPoint, type Range } from "../reviewData";
 import { ChartCard, ChartViewport } from "./ChartCard";
-import { axisTick, chartMargin } from "./chartStyles";
-
-function timeTicks(start: number, end: number, width: number) {
-  const days = Math.round((end - start) / dayMs);
-  const max = width < 350 ? 3 : 5;
-  return Array.from({ length: Math.min(max, days) }, (_, index) => {
-    const offset = days <= max ? index : Math.round(index * (days - 1) / (max - 1));
-    return start + (offset + 0.5) * dayMs;
-  });
-}
-
-const dateTick = (time: number) => dateKey(new Date(time)).slice(5).replace("-", "/");
-const ranks = [1, 2, 3, 4, 5];
+import { axisTick, chartMargin, rankDateTick, rankTimeTicks } from "./chartStyles";
 
 type DotProps = { cx?: number; cy?: number; payload?: GraphPoint };
 
@@ -49,9 +37,9 @@ export function RankTimeline({ title, points, total, range, color, labels }: {
             {(width) => (
               <ScatterChart margin={chartMargin} aria-label={title}>
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
-                <XAxis type="number" dataKey="time" domain={[start, range.end]} ticks={timeTicks(start, range.end, width)}
-                  allowDataOverflow tickFormatter={dateTick} tick={axisTick} minTickGap={7} />
-                <YAxis type="number" dataKey="value" domain={[0.65, 5.35]} allowDataOverflow ticks={ranks} width={23} tick={axisTick} />
+                <XAxis type="number" dataKey="time" domain={[start, range.end]} ticks={rankTimeTicks(start, range.end, width)}
+                  allowDataOverflow tickFormatter={rankDateTick} tick={axisTick} minTickGap={7} />
+                <YAxis type="number" dataKey="value" domain={[0.65, 5.35]} allowDataOverflow ticks={[...ratingLevels]} width={23} tick={axisTick} />
                 <Scatter data={ordered} isAnimationActive={false}
                   shape={({ cx, cy, payload }: DotProps) => {
                     if (cx == null || cy == null || !payload) return <g />;

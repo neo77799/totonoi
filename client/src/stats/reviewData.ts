@@ -1,6 +1,7 @@
 import { allowsOtomo } from "../../../server/src/record-companion";
 import { otomoLabel } from "../otomo/model";
 import type { RecordItem } from "../records/types";
+import { dateKey } from "../records/dates";
 import { isHoldActive } from "../calendar/holdPeriods";
 import { visibleHoldEnd, type Hold, type Session } from "../support/model";
 
@@ -8,6 +9,8 @@ export const dayMs = 86_400_000;
 export type RangeDays = 7 | 30 | 90 | "all";
 export type Range = { start: number; end: number };
 export type GraphPoint = { id: string | number; time: number; value: number };
+export const ratingLevels = [1, 2, 3, 4, 5] as const;
+export type RatingField = "amount" | "pleasure";
 
 export function graphRange(today: string, days: RangeDays): Range {
   const end = Date.parse(`${today}T00:00:00+09:00`) + dayMs;
@@ -16,11 +19,37 @@ export function graphRange(today: string, days: RangeDays): Range {
 
 export const inRange = (time: number, { start, end }: Range) => time >= start && time < end;
 
-export function recordPoints(records: readonly RecordItem[], field: "amount" | "pleasure"): GraphPoint[] {
-  return records.flatMap((record) => {
+export function ratingBreakdown(records: readonly RecordItem[], field: RatingField) {
+  const counts = new Map<number, number>(ratingLevels.map((level) => [level, 0]));
+  let missing = 0;
+  for (const record of records) {
     const value = record[field];
-    return value == null ? [] : [{ id: record.id, time: Date.parse(record.occurredAt), value }];
-  });
+    if (value == null) {
+      missing++;
+      continue;
+    }
+    const count = counts.get(value);
+    if (count != null) counts.set(value, count + 1);
+  }
+  return { counts, missing, entered: records.length - missing };
+}
+
+export function dailyRatingPoints(records: readonly RecordItem[], field: RatingField) {
+  const groups = new Map<string, { id: string; day: string; time: number; value: number; count: number }>();
+  for (const record of records) {
+    const value = record[field];
+    if (value == null || !ratingLevels.some((level) => level === value)) continue;
+    const day = dateKey(new Date(record.occurredAt));
+    const id = `${day}:${value}`;
+    const previous = groups.get(id);
+    if (previous) {
+      previous.count++;
+    } else {
+      const time = Date.parse(`${day}T12:00:00+09:00`);
+      groups.set(id, { id, day, time, value, count: 1 });
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.time - b.time || a.value - b.value);
 }
 
 type OtomoCount = {

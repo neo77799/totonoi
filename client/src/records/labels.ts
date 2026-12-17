@@ -11,7 +11,7 @@ export const INSPIRATION_LABELS = {
   other: "その他",
 } satisfies Record<(typeof INSPIRATIONS)[number], string>;
 
-export const URGE_LABELS = ["", "ほんのり", "ちょっと", "けっこう", "かなり", "MAX"];
+export const URGE_LABELS = ["", "ほぼなし", "ちょっと", "けっこう", "かなり", "MAX"];
 
 /* 「どうやって」の選択肢は「だれと」で切り替わる（そのほかは自由入力） */
 export const METHODS_SELF = ["おてて", "おもちゃ", "ゆめの中で"];
