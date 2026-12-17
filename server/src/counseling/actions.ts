@@ -2,7 +2,7 @@ import { defineAction, z } from "@hatch/space-sdk";
 import { and, desc, eq } from "drizzle-orm";
 import { counselingEntries } from "../schema";
 import { database } from "../support/database";
-import { dataset, id, rank, type Dataset } from "../support/types";
+import { dataset, id, rank, type Dataset } from "../action-fields";
 
 const answer = rank.nullable();
 const answers = z.object({ mood: answer, sleep: answer, fatigue: answer, condition: answer, urge: answer });

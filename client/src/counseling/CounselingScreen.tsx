@@ -1,6 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
 import { URGE_LABELS } from "../records/labels";
 import type { Mode } from "../records/types";
 import { Guide } from "../support/Guide";
@@ -8,13 +6,12 @@ import { card, formatSupportDate, primaryButton, secondaryButton } from "../supp
 import { CounselingHistory } from "./CounselingHistory";
 import { counselingAnswerLabel, counselingQuestions, emptyCounselingAnswers } from "./questions";
 import { counselingIntents, recommendCounseling, type CounselingHandoff, type CounselingIntent } from "./recommendation";
-import { counselingQueryKey, useCounseling, type CounselingAnswers, type CounselingEntry } from "./useCounseling";
+import { useCounseling, useCounselingMutations, type CounselingAnswers, type CounselingDraft, type CounselingEntry } from "./useCounseling";
 import { WarmPreparation } from "./WarmPreparation";
 
 type Page = { kind: "question"; index: number; fromReview?: boolean } | { kind: "intent" | "review" | "warm" | "recheck" };
-type Draft = { id: string; answers: CounselingAnswers; recordedAt?: number };
 const firstPage: Page = { kind: "question", index: 0 };
-const newDraft = (): Draft => ({ id: crypto.randomUUID(), answers: emptyCounselingAnswers });
+const newDraft = (): CounselingDraft => ({ id: crypto.randomUUID(), answers: emptyCounselingAnswers });
 
 export function CounselingScreen({ mode, onClose, onOpenRest, onSupport, resumeLabel, onResume }: {
   mode: Mode;
@@ -24,7 +21,6 @@ export function CounselingScreen({ mode, onClose, onOpenRest, onSupport, resumeL
   resumeLabel?: string;
   onResume: () => void;
 }) {
-  const queryClient = useQueryClient();
   const [page, setPage] = useState<Page>(firstPage);
   const [draft, setDraft] = useState(newDraft);
   const [editing, setEditing] = useState(false);
@@ -38,7 +34,6 @@ export function CounselingScreen({ mode, onClose, onOpenRest, onSupport, resumeL
   const heading = useRef<HTMLHeadingElement>(null);
   const operationInFlight = useRef(false);
   const history = useCounseling(mode, showHistory);
-  const key = counselingQueryKey(mode);
   const question = page.kind === "question" ? counselingQuestions[page.index] : undefined;
   const recommendation = recommendCounseling(draft.answers, intent);
   const alreadySaved = savedAnswers === draft.answers;
@@ -46,25 +41,7 @@ export function CounselingScreen({ mode, onClose, onOpenRest, onSupport, resumeL
 
   useEffect(() => { heading.current?.focus(); }, [page, showHistory]);
 
-  const save = useMutation({
-    mutationFn: (current: Draft) => (current.recordedAt === undefined ? api.addCounseling : api.updateCounseling)({
-      dataset: mode, id: current.id, answers: current.answers,
-    }),
-    onSuccess: async ({ entry }) => {
-      queryClient.setQueryData<CounselingEntry[]>(key, (entries) => entries && [
-        entry,
-        ...entries.filter(({ id }) => id !== entry.id),
-      ].sort((a, b) => b.recordedAt - a.recordedAt || b.id.localeCompare(a.id)));
-      await queryClient.invalidateQueries({ queryKey: key });
-    },
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.deleteCounseling({ dataset: mode, id }),
-    onSuccess: async (_data, removedId) => {
-      queryClient.setQueryData<CounselingEntry[]>(key, (entries) => entries?.filter(({ id }) => id !== removedId));
-      await queryClient.invalidateQueries({ queryKey: key });
-    },
-  });
+  const { save, remove } = useCounselingMutations(mode);
   const busy = save.isPending || remove.isPending;
 
   const answer = (value: number | null) => {

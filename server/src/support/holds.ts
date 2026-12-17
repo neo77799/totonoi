@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull, lte, ne, or } from "drizzle-orm";
 import { records, supportHolds, supportSessions } from "../schema";
 import type { SupportDatabase } from "./database";
-import type { Dataset } from "./types";
+import type { Dataset } from "../action-fields";
 
 export const DAY_MS = 86400000;
 const UNDO_MS = 12000;

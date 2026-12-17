@@ -1,7 +1,7 @@
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { records, supportHolds } from "../schema";
 import type { SupportDatabase } from "./database";
-import type { Dataset } from "./types";
+import type { Dataset } from "../action-fields";
 
 export type HoldResult = "achieved" | "failed";
 type HoldStatus = "active" | HoldResult | "ended";

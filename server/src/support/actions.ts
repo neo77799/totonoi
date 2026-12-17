@@ -8,7 +8,8 @@ import { database, type SupportDatabase } from "./database";
 import { activeHold, DAY_MS, startHold } from "./holds";
 import { claimHoldOutcome, readSupportHolds } from "./outcomes";
 import { writeRecord } from "./records";
-import { dataset, id, planSetup, rank, sessionSetup, type Dataset, type PlanSetup } from "./types";
+import { dataset, id, rank, type Dataset } from "../action-fields";
+import { planSetup, sessionSetup, type PlanSetup } from "./types";
 
 const ok = z.object({ ok: z.boolean() });
 const outcomeKind = z.enum(["achieved", "failed"]);

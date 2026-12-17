@@ -7,16 +7,15 @@ import type { Mood } from "../mascot/types";
 import { currentOtomo, otomoLabel } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
 import type { Mode, RecordItem } from "../records/types";
-import { AskTotomaru } from "./AskTotomaru";
 import { checkIn, visitHistory } from "./checkIn";
 import { entranceDialogue, otomoDialogue, pickDialogue, praiseDialogue, reviewScene, useDialogue, type Dialogue } from "./dialogue";
 import { Guide } from "./Guide";
 import { HoldPanel } from "./HoldPanel";
 import {
-  card, emptySetup, field, primaryButton, remaining, secondaryButton, setupSummary, setupWithApplicableOtomo,
+  card, emptySetup, primaryButton, remaining, secondaryButton, setupSummary, setupWithApplicableOtomo,
   type Setup, type SupportData,
 } from "./model";
-import { PlanAnswers } from "./PlanAnswers";
+import { PlanReview } from "./PlanReview";
 import { SaveError } from "./SaveError";
 import { SupportEntrance } from "./SupportEntrance";
 import { SessionPanel, type SessionCommand, type SessionSave } from "./SessionPanel";
@@ -256,6 +255,41 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
     });
   }
 
+  function namePlan() {
+    setPlanName(setup.planName ?? setupSummary(setup));
+    setNaming(true);
+  }
+
+  function savePlan() {
+    const id = planId ?? crypto.randomUUID();
+    const name = planName.trim();
+    const { partner, companionKind, method, inspiration, otomoId } = setup;
+    void run(() => api.saveSupportPlan({ dataset: mode, id, name, setup: { partner, companionKind, method, inspiration, otomoId } }),
+      () => {
+        const savedSetup = { ...setup, planName: name };
+        setPlanId(id);
+        setSetup(savedSetup);
+        setNaming(false);
+        if (paused) onPause({ setup: savedSetup, preferences, planId: id });
+      });
+  }
+
+  function deletePlan() {
+    if (!planId) return;
+    void run(() => api.deleteSupportPlan({ dataset: mode, id: planId }), () => {
+      onPause();
+      move("plans");
+    });
+  }
+
+  function startSession() {
+    const id = crypto.randomUUID();
+    void run(() => api.startSupportSession({ dataset: mode, id, setup }), () => {
+      setResumed(false);
+      move("session");
+    });
+  }
+
   return (
     <div ref={focusArea} tabIndex={-1} className="mt-4 space-y-4 outline-none" aria-label="おたのしみ">
       {error && <SaveError message={error} />}
@@ -330,87 +364,13 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
       )}
 
       {view === "review" && (
-        <section className={card}>
-          <Guide mood={active ? holdGuidance?.mood : paused ? "normal" : reviewReply?.mood || reviewGuidance?.mood || greeting?.mood || "happy"}>
-            {active ? <p className="mb-1">おあずけはあと{holdCountdown}。{holdGuidance && " " + holdGuidance.text}</p>
-              : <>
-                  {planId && greeting?.text && <p className="mb-1">{greeting.text}</p>}
-                  {(reviewGuidance || reviewReply?.text) && <p className="mb-1">{[reviewReply?.text, reviewGuidance?.text].filter(Boolean).join(" ")}</p>}
-                </>}
-            <p className="font-bold">{active ? "今日はプランだけ準備しておこうか。"
-              : paused ? "ひと息ついて、準備できたらまた教えてね。" : "今日のプラン、こんな感じだね。じゃあ、始めようか〜"}</p>
-          </Guide>
-          <div className="my-4">
-            {setup.planName && <h2 className="text-lg font-bold">{setup.planName}</h2>}
-            {counselingInput && (
-              <p className="mb-2 text-sm text-[var(--dim)]">
-                相談をもとに今回のプランに仮設定しました。
-                {setup.urge != null && setup.urge === counselingInput.urge && ` ほてほて度は${counselingInput.rechecked ? "休憩・準備のあとの" : "相談時の"}回答です。`}
-              </p>
-            )}
-            <PlanAnswers setup={setup} preferences={preferences} onEdit={reviewStep} />
-            <div className="mt-3 empty:hidden">
-              <AskTotomaru target="review" setup={setup} preferences={preferences} records={records}
-                disabled={busy} onApply={applySuggestion} />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={secondaryButton}
-              onClick={() => reviewStep("mood", false)}>答え直す</button>
-            {planId && (
-              <button type="button" className={secondaryButton}
-                onClick={() => reviewStep("energy", false)}>いまの状態を入力</button>
-            )}
-            <button type="button" className={secondaryButton}
-              onClick={() => { setPlanName(setup.planName ?? setupSummary(setup)); setNaming(true); }}>このプランを保存</button>
-          </div>
-          {naming && (
-            <div className="mt-4 grid gap-2">
-              <label className="text-sm font-bold">
-                プラン名
-                <input className={"mt-1 " + field} value={planName} maxLength={60} onChange={(event) => setPlanName(event.target.value)} />
-              </label>
-              <button type="button" className={secondaryButton} disabled={busy || !planName.trim()}
-                onClick={() => {
-                  const id = planId ?? crypto.randomUUID();
-                  const name = planName.trim();
-                  const { partner, companionKind, method, inspiration, otomoId } = setup;
-                  void run(() => api.saveSupportPlan({ dataset: mode, id, name, setup: { partner, companionKind, method, inspiration, otomoId } }),
-                    () => {
-                      const savedSetup = { ...setup, planName: name };
-                      setPlanId(id);
-                      setSetup(savedSetup);
-                      setNaming(false);
-                      if (paused) onPause({ setup: savedSetup, preferences, planId: id });
-                    });
-                }}>プランを保存する</button>
-            </div>
-          )}
-          {pending && <p className="mt-4 text-sm font-bold">先に前の計測を確認してください。</p>}
-          {planId && deleting && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <p className="w-full text-sm">保存したプランを削除しますか？ 過去の計測は残ります。</p>
-              <button type="button" className={secondaryButton} onClick={() => setDeleting(false)}>やめる</button>
-              <button type="button" className={primaryButton} disabled={busy}
-                onClick={() => { void run(() => api.deleteSupportPlan({ dataset: mode, id: planId }), () => {
-                  onPause();
-                  move("plans");
-                }); }}>
-                プランを削除する
-              </button>
-            </div>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {paused && <button type="button" className={primaryButton} onClick={() => reviewStep("mood", false)}>相談を再開する</button>}
-            {!paused && !active && <button type="button" className={primaryButton} disabled={busy || !!pending}
-              onClick={() => {
-                const id = crypto.randomUUID();
-                void run(() => api.startSupportSession({ dataset: mode, id, setup }), () => { setResumed(false); move("session"); });
-              }}>スタート</button>}
-            <button type="button" className={secondaryButton} onClick={() => move("plans")}>戻る</button>
-            {planId && !deleting && <button type="button" className="text-sm text-[var(--dim)] underline" onClick={() => setDeleting(true)}>プランを削除</button>}
-          </div>
-        </section>
+        <PlanReview setup={setup} preferences={preferences} planId={planId} records={records}
+          counselingInput={counselingInput} greeting={greeting} reviewGuidance={reviewGuidance} reviewReply={reviewReply}
+          active={!!active} holdCountdown={holdCountdown} holdGuidance={holdGuidance} paused={paused} pending={!!pending}
+          busy={busy} naming={naming} planName={planName} deleting={deleting} reviewStep={reviewStep}
+          applySuggestion={applySuggestion} onNamePlan={namePlan} onPlanName={setPlanName} onSavePlan={savePlan}
+          onCancelDelete={() => setDeleting(false)} onDeletePlan={deletePlan} onAskDelete={() => setDeleting(true)}
+          onStartSession={startSession} onBack={() => move("plans")} />
       )}
 
       {view === "session" && pending && (

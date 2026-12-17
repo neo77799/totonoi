@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { TEST_PRESETS, type TestPresetId } from "../../server/src/test-data/presets";
 import { CalendarScreen } from "./calendar/CalendarScreen";
-import { calendarHoldLabel, failedHoldDays, holdFailureLabel, holdsOnDay } from "./calendar/holdPeriods";
 import { useCalendar } from "./calendar/useCalendar";
 import { AppHeader } from "./components/AppHeader";
 import { BottomTabs, type Tab } from "./components/BottomTabs";
@@ -17,17 +16,14 @@ import { HomeScreen } from "./home/HomeScreen";
 import { useHoldOutcome } from "./home/useHoldOutcome";
 import { useTotomaru } from "./mascot/useTotomaru";
 import { OtomoProvider } from "./otomo/OtomoProvider";
+import { HomeProfileControls } from "./profile/HomeProfileControls";
 import { nextRestQuestion } from "./profile/model";
 import { ProfileSetup } from "./profile/ProfileForms";
 import { ProfileContext, useProfileSettings } from "./profile/useProfile";
-import { dateKey, localInputValue, tokyoParts } from "./records/dates";
-import { HistorySheet } from "./records/history/HistorySheet";
+import { dateKey, localInputValue } from "./records/dates";
 import { ShopHistoryProvider } from "./records/companion/ShopHistoryProvider";
-import { DaySheet } from "./records/sheets/DaySheet";
-import { RecordSheet } from "./records/sheets/RecordSheet";
-import { UrgeSheet } from "./records/sheets/UrgeSheet";
-import { WeightSheet } from "./records/sheets/WeightSheet";
 import type { Mode } from "./records/types";
+import { RecordOverlays } from "./records/RecordOverlays";
 import { useRecordData } from "./records/useRecordData";
 import { useRecordMutations } from "./records/useRecordMutations";
 import { useRecordSheets } from "./records/useRecordSheets";
@@ -36,8 +32,8 @@ import { PrivacyOverlay } from "./settings/PrivacyOverlay";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { useAppearance } from "./settings/useAppearance";
 import { usePrivacy } from "./settings/usePrivacy";
+import { useTestPresetReset } from "./settings/useTestPresetReset";
 import { GraphScreen } from "./stats/GraphScreen";
-import { secondaryButton } from "./support/model";
 import { RestEntry } from "./support/rest/RestEntry";
 import { RestSheet } from "./support/rest/RestSheet";
 import { SupportScreen } from "./support/SupportScreen";
@@ -51,8 +47,7 @@ export function App() {
   const profileSettings = useProfileSettings(effectiveMode);
   const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
-  const [openHold, setOpenHold] = useState(false);
-  const [openSupport, setOpenSupport] = useState(false);
+  const [supportEntry, setSupportEntry] = useState<"hold" | "plan">();
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -85,21 +80,23 @@ export function App() {
   const { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats } =
     useRecordData(query.data, today);
   const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights, profile);
+  const sheets = useRecordSheets(weightByDate);
   const {
-    sheet, urgeSheet, weightSheetOpen, sheetError, urgeError, weightError,
+    sheet, urgeSheet, weightSheetOpen,
     setSheetError, setUrgeError, setWeightError,
     openSheet, openUrgeSheet, openWeightSheet, formFromRecord, blankForm, editRecord, editUrge,
     closeRecord, closeUrge, closeWeight,
-  } = useRecordSheets(weightByDate);
+  } = sheets;
 
   const closeDay = () => setDayOpen(false);
   const closeSettings = () => setSettingsOpen(false);
-  const { saveUrge, removeUrge, undoUrge, stamp, undoStamp, save, remove, saveDayWeight, saveTodayWeight, deleteTodayWeight, resetTest } =
-    useRecordMutations({
-      effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
-      closeDay, closeRecord, closeUrge, closeWeight, onTestReset: openTestPreset,
-      setSheetError, setUrgeError, setWeightError, confirmHold: confirm,
-    });
+  const mutations = useRecordMutations({
+    effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
+    closeDay, closeRecord, closeUrge, closeWeight,
+    setSheetError, setUrgeError, setWeightError, confirmHold: confirm,
+  });
+  const { undoUrge, stamp, undoStamp } = mutations;
+  const resetTest = useTestPresetReset(invalidate, openTestPreset);
 
   const switchMode = (m: Mode) => {
     dismiss();
@@ -122,8 +119,7 @@ export function App() {
   function openTestPreset(preset: TestPresetId) {
     profileSettings.resetTest();
     setTestPresetRevision((revision) => revision + 1);
-    setOpenHold(false);
-    setOpenSupport(false);
+    setSupportEntry(undefined);
     switchMode("test");
     goToToday();
     setTab(preset === "timer" ? "support" : preset === "history" ? "calendar" : "home");
@@ -137,8 +133,7 @@ export function App() {
   };
 
   const openHoldDetails = () => {
-    setOpenHold(true);
-    setOpenSupport(false);
+    setSupportEntry("hold");
     setTab("support");
   };
 
@@ -155,7 +150,7 @@ export function App() {
     record: { label: "記録を追加", open: () => openSheet("記録を追加", blankForm(localInputValue(new Date()))) },
     weight: { label: "体重を入力", open: openWeightSheet },
     hold: { label: "おあずけを開く", open: openHoldDetails },
-    support: { label: "ととのいサポートを開く", open: () => { setOpenHold(false); setOpenSupport(true); setTab("support"); } },
+    support: { label: "ととのいサポートを開く", open: () => { setSupportEntry("plan"); setTab("support"); } },
   };
   const shortcut = profile.shortcut && shortcuts[profile.shortcut];
 
@@ -197,23 +192,9 @@ export function App() {
               mood={mood}
               message={message}
               stamping={stamp.isPending}
-              profileControls={showProfileIntro || shortcut || daily.manualAvailable ? (
-                <div className="mb-3">
-                  {showProfileIntro && (
-                    <section aria-label="ととまるからの案内" className="mb-2 rounded-3xl bg-[var(--surface)] p-3.5">
-                      <p className="mb-2 text-sm font-bold">ととまるに、きみの好みを教えてくれる？</p>
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" className={secondaryButton} onClick={() => setProfileOpen(true)}>答えてみる</button>
-                        <button type="button" className={secondaryButton} onClick={() => profileSettings.update({ introduced: true })}>今はいい</button>
-                      </div>
-                    </section>
-                  )}
-                  <div className="flex flex-wrap gap-2 empty:hidden">
-                    {shortcut && <button type="button" className={secondaryButton} onClick={shortcut.open}>{shortcut.label}</button>}
-                    {daily.manualAvailable && <button type="button" className={secondaryButton} onClick={daily.openManually}>今日の相談</button>}
-                  </div>
-                </div>
-              ) : undefined}
+              profileControls={<HomeProfileControls showIntro={showProfileIntro} onStart={() => setProfileOpen(true)}
+                onDismiss={() => profileSettings.update({ introduced: true })} shortcut={shortcut}
+                onCheckIn={daily.manualAvailable ? daily.openManually : undefined} />}
               dailyIntention={daily.intention && <DailyIntentionCard consultationDate={daily.day} calendarDate={daily.calendarDay}
                 intention={daily.intention} busy={daily.changing} error={daily.intentionError} onChange={daily.changeIntention} />}
               hold={activeHold}
@@ -235,7 +216,7 @@ export function App() {
             support.data ? (
               <SupportScreen key={effectiveMode === "test" ? `test-${testPresetRevision}` : "prod"}
                 mode={effectiveMode} data={support.data} offset={support.data.offset}
-                openHold={openHold} openPlanOnEntry={openSupport} onOpenRest={(onFinished) => setRest({ onFinished })}
+                openHold={supportEntry === "hold"} openPlanOnEntry={supportEntry === "plan"} onOpenRest={(onFinished) => setRest({ onFinished })}
                 records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -272,8 +253,7 @@ export function App() {
         </main>
 
         <BottomTabs tab={tab} onChange={(next) => {
-          setOpenHold(false);
-          setOpenSupport(false);
+          setSupportEntry(undefined);
           setHistoryOpen(false);
           setTab(next);
           if (next === "home") daily.enterHome();
@@ -316,79 +296,11 @@ export function App() {
           />
         )}
 
-        {dayOpen && (
-          <DaySheet
-            key={selected}
-            date={selected}
-            isToday={selected === today}
-            records={byDate.get(selected) ?? []}
-            urges={urgesByDate.get(selected) ?? []}
-            weight={weightByDate.get(selected)}
-            holdLabel={[calendarHoldLabel(holdsOnDay(selected, holds), Date.now() + timeOffset),
-              failedHoldDays(holds).has(selected) && holdFailureLabel].filter(Boolean).join(" ・ ")}
-            initialForm={blankForm(`${selected}T${selected === today ? tokyoParts(new Date()).time : "23:00"}`)}
-            saving={save.isPending}
-            error={sheetError}
-            onSave={(f) => save.mutate(f)}
-            onEdit={editRecord}
-            onEditUrge={editUrge}
-            onAddUrge={() =>
-              openUrgeSheet({
-                id: null,
-                datetime: `${selected}T${selected === today ? tokyoParts(new Date()).time : "22:00"}`,
-                showDatetime: true,
-              })
-            }
-            onDeleteWeight={() => saveDayWeight.mutate({ date: selected, kg: null })}
-            onClose={closeDay}
-          />
-        )}
-
-        {tab === "calendar" && historyOpen && (
-          <HistorySheet key={effectiveMode} records={records} today={today} active={!sheet}
-            onSelect={editRecord} onClose={() => setHistoryOpen(false)} />
-        )}
-
-        {sheet && (
-          <RecordSheet
-            key={sheet.key}
-            title={sheet.title}
-            subtitle={sheet.subtitle}
-            initial={sheet.form}
-            saving={save.isPending}
-            error={sheetError}
-            onSave={(f) => save.mutate(f)}
-            onDelete={sheet.form.id != null ? () => remove.mutate(sheet.form.id as number) : null}
-            onClose={closeRecord}
-          />
-        )}
-
-        {urgeSheet && (
-          <UrgeSheet
-            key={urgeSheet.key}
-            initial={urgeSheet.form}
-            saving={saveUrge.isPending}
-            error={urgeError}
-            onPick={(level, datetime) => saveUrge.mutate({ dataset: effectiveMode, level, datetime, id: urgeSheet.form.id })}
-            onDelete={urgeSheet.form.id != null ? () => removeUrge.mutate(urgeSheet.form.id as number) : null}
-            onClose={closeUrge}
-          />
-        )}
-
-        {weightSheetOpen && (
-          <WeightSheet
-            key={`${effectiveMode}-${today}`}
-            date={today}
-            initialKg={todayWeight ?? previousWeight?.kg ?? null}
-            todayKg={todayWeight}
-            previous={previousWeight}
-            saving={saveTodayWeight.isPending || deleteTodayWeight.isPending}
-            error={weightError}
-            onSave={(kg) => saveTodayWeight.mutate(kg)}
-            onDelete={todayWeight != null ? () => deleteTodayWeight.mutate() : null}
-            onClose={closeWeight}
-          />
-        )}
+        <RecordOverlays effectiveMode={effectiveMode} today={today} selected={selected} dayOpen={dayOpen} closeDay={closeDay}
+          historyOpen={tab === "calendar" && historyOpen} onCloseHistory={() => setHistoryOpen(false)}
+          records={records} byDate={byDate} urgesByDate={urgesByDate} weightByDate={weightByDate}
+          todayWeight={todayWeight} previousWeight={previousWeight} holds={holds} timeOffset={timeOffset}
+          sheets={sheets} mutations={mutations} />
       </div>
       {rest && !hidden && !holdMessage && (
         <RestSheet onClose={() => setRest(undefined)} onHide={() => setHidden(true)}

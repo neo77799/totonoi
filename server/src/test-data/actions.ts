@@ -1,0 +1,41 @@
+import { defineAction, z } from "@hatch/space-sdk";
+import { eq } from "drizzle-orm";
+import * as schema from "../schema";
+import { testPresetField } from "./contract";
+import { initializeTestSamples, restoreTestSamples } from "./seed";
+
+export const testDataActions = {
+  seedTestData: defineAction({
+    description: "検証データにサンプル記録を一度だけ投入します（投入済みなら何もしません）。",
+    request: z.object({}),
+    response: z.object({ seeded: z.boolean() }),
+    async handler(ctx) {
+      const seeded = await initializeTestSamples(ctx.db<typeof schema>());
+      if (seeded) ctx.invalidateQueries();
+      return { seeded };
+    },
+  }),
+
+  resetTestData: defineAction({
+    description: "検証データを選択したシナリオの初期状態に戻します。",
+    request: z.object({ preset: testPresetField.optional() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, { preset = "standard" }) {
+      const db = ctx.db<typeof schema>();
+      await db.transaction(async (tx) => {
+        await tx.delete(schema.counselingEntries).where(eq(schema.counselingEntries.dataset, "test"));
+        await tx.delete(schema.dailyCheckIns).where(eq(schema.dailyCheckIns.dataset, "test"));
+        await tx.delete(schema.supportSessions).where(eq(schema.supportSessions.dataset, "test"));
+        await tx.delete(schema.supportPlans).where(eq(schema.supportPlans.dataset, "test"));
+        await tx.delete(schema.records).where(eq(schema.records.dataset, "test"));
+        await tx.delete(schema.supportHolds).where(eq(schema.supportHolds.dataset, "test"));
+        await tx.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
+        await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
+        await tx.delete(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "test"));
+        await restoreTestSamples(tx, preset);
+      });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+};

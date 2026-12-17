@@ -1,0 +1,22 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { TestPresetId } from "../../../server/src/test-data/presets";
+import { api } from "../api";
+import { counselingQueryKey } from "../counseling/useCounseling";
+import { dailyCheckInQueryKey } from "../daily/useDailyCheckIn";
+import { otomoQueryKey } from "../otomo/OtomoProvider";
+
+export function useTestPresetReset(invalidate: () => Promise<void>, onReset: (preset: TestPresetId) => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (preset: TestPresetId) => api.resetTestData({ preset }),
+    onSuccess: async (_response, preset) => {
+      await Promise.all([
+        invalidate(),
+        queryClient.invalidateQueries({ queryKey: counselingQueryKey("test") }),
+        queryClient.invalidateQueries({ queryKey: dailyCheckInQueryKey("test") }),
+        queryClient.invalidateQueries({ queryKey: otomoQueryKey("test") }),
+      ]);
+      onReset(preset);
+    },
+  });
+}

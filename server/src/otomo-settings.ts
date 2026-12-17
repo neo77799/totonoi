@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { DEFAULT_OTOMO, OTOMO_REACTIONS } from "./otomo";
 import { otomoSettings } from "./schema";
 import { database, type SupportDatabase } from "./support/database";
-import { dataset, otomoId, type Dataset } from "./support/types";
+import { dataset, otomoId, type Dataset } from "./action-fields";
 
 const item = z.object({ id: otomoId, name: z.string().trim().min(1).max(40), reaction: z.enum(OTOMO_REACTIONS), hidden: z.boolean() });
 const revision = z.number().int().nonnegative();

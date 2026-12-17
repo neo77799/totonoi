@@ -4,7 +4,7 @@ import { getOtomoLabel } from "../otomo-settings";
 import { allowsOtomo, emptyOtomo } from "../record-companion";
 import type { SupportDatabase } from "./database";
 import { cancelFailureNotice, findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
-import type { Dataset } from "./types";
+import type { Dataset } from "../action-fields";
 
 type Record = typeof records.$inferSelect;
 

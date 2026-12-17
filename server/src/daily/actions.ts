@@ -2,7 +2,7 @@ import { defineAction, z } from "@hatch/space-sdk";
 import { and, eq, isNotNull, lte, or } from "drizzle-orm";
 import { dailyCheckIns, urges, weights } from "../schema";
 import { database, type SupportDatabase } from "../support/database";
-import { dataset, id, rank, type Dataset } from "../support/types";
+import { dataset, id, rank, type Dataset } from "../action-fields";
 import { DAILY_CLAIM_LEASE_MS, DAILY_INTENTIONS, dailyCheckInDay, jstCalendarDay } from "./day";
 
 const dayKey = z.iso.date();
