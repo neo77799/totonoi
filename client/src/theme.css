@@ -2,6 +2,8 @@
 @import "tailwindcss-safe-area";
 @import "./support/entrance.css";
 
+@custom-variant dark (&:where([data-totonoi-theme="dark"], [data-totonoi-theme="dark"] *));
+
 @theme {
   --text-xs: 12px;
   --text-xs--line-height: 16px;
@@ -25,7 +27,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #fff4f6;
   --surface: #ffffff;
   --surface-soft: #ffeef2;
@@ -58,33 +60,32 @@
   --space-accent: var(--accent);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #2a1e2e;
-    --surface: #3a2a40;
-    --surface-soft: #46324c;
-    --text: #f6e8f0;
-    --dim: #dec3d4;
-    --border: #553f5c;
-    --accent: #f58cae;
-    --accent-deep: #f27d9d;
-    --on-accent: #3a1e2c;
-    --mint: #7fd1b9;
-    --mint-deep: #7fd1b9;
-    --on-mint: #17352c;
-    --mint-soft: #2c4540;
-    --drop: #93c6f2;
-    --drop-soft: #2c3d52;
-    --flame: #f6a55c;
-    --flame-deep: #f08a3c;
-    --flame-soft: #4a3421;
-    --test-bg: #4a3a1c;
-    --test-ring: #d9a83e;
-    --test-text: #f2d492;
-    --on-test: #3a2a00;
-    --chart-soft: #8a5a6e;
-    --chart-flame-soft: #8a6238;
-  }
+:root[data-totonoi-theme="dark"] {
+  color-scheme: dark;
+  --bg: #2a1e2e;
+  --surface: #3a2a40;
+  --surface-soft: #46324c;
+  --text: #f6e8f0;
+  --dim: #dec3d4;
+  --border: #553f5c;
+  --accent: #f58cae;
+  --accent-deep: #f27d9d;
+  --on-accent: #3a1e2c;
+  --mint: #7fd1b9;
+  --mint-deep: #7fd1b9;
+  --on-mint: #17352c;
+  --mint-soft: #2c4540;
+  --drop: #93c6f2;
+  --drop-soft: #2c3d52;
+  --flame: #f6a55c;
+  --flame-deep: #f08a3c;
+  --flame-soft: #4a3421;
+  --test-bg: #4a3a1c;
+  --test-ring: #d9a83e;
+  --test-text: #f2d492;
+  --on-test: #3a2a00;
+  --chart-soft: #8a5a6e;
+  --chart-flame-soft: #8a6238;
 }
 
 @layer base {

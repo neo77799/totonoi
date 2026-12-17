@@ -3,9 +3,12 @@ import type { TestPresetId } from "../../../server/src/test-data/presets";
 import type { Data, Mode } from "../records/types";
 import { OtomoSettings } from "./OtomoSettings";
 import { TestPresetSettings } from "./TestPresetSettings";
+import { appearanceChoices, type Appearance } from "./useAppearance";
 
 export function SettingsSheet({
   mode,
+  appearance,
+  onAppearance,
   counts,
   resetting,
   testPreset,
@@ -17,6 +20,8 @@ export function SettingsSheet({
   onClose,
 }: {
   mode: Mode;
+  appearance: Appearance;
+  onAppearance: (appearance: Appearance) => void;
   counts: Data["counts"] | undefined;
   resetting: boolean;
   testPreset: TestPresetId;
@@ -36,6 +41,17 @@ export function SettingsSheet({
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-bold">設定</h2>
             <button type="button" aria-label="設定を閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>×</button>
+          </div>
+
+          <p id="appearance-title" className="mb-2 text-sm font-bold">画面の明るさ</p>
+          <div role="group" aria-labelledby="appearance-title" className="mb-5 grid grid-cols-3 gap-1 rounded-2xl bg-[var(--surface-soft)] p-1">
+            {(Object.keys(appearanceChoices) as Appearance[]).map((choice) => (
+              <button key={choice} type="button" aria-pressed={appearance === choice} onClick={() => onAppearance(choice)}
+                className={`min-h-11 rounded-xl px-1 text-xs font-bold ${appearance === choice
+                  ? "bg-[var(--surface)] ring-1 ring-inset ring-[var(--accent-deep)]" : ""}`}>
+                {appearanceChoices[choice]}
+              </button>
+            ))}
           </div>
 
           <p className="mb-2 text-sm font-bold">表示・記録するデータ</p>

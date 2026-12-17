@@ -31,6 +31,7 @@ import { useRecordSheets } from "./records/useRecordSheets";
 import { persistMode, useRecordsQuery } from "./records/useRecordsQuery";
 import { PrivacyOverlay } from "./settings/PrivacyOverlay";
 import { SettingsSheet } from "./settings/SettingsSheet";
+import { useAppearance } from "./settings/useAppearance";
 import { usePrivacy } from "./settings/usePrivacy";
 import { GraphScreen } from "./stats/GraphScreen";
 import { RestEntry } from "./support/rest/RestEntry";
@@ -41,6 +42,7 @@ import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirma
 import { useSupport } from "./support/useSupport";
 
 export function App() {
+  const { appearance, changeAppearance } = useAppearance();
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
   const [tab, setTab] = useState<Tab>("home");
   const [openHold, setOpenHold] = useState(false);
@@ -251,6 +253,8 @@ export function App() {
         {settingsOpen && (
           <SettingsSheet
             mode={effectiveMode}
+            appearance={appearance}
+            onAppearance={changeAppearance}
             hideOnOpen={hideOnOpen}
             onHideOnOpen={changeHideOnOpen}
             counts={query.data?.counts}
