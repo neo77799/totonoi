@@ -8,19 +8,18 @@ import { DAILY_INTENTIONS, intentionAnswers, intentionLabels, parseWeight, type 
 
 export type { DailyAnswers } from "./model";
 
-type Step = "intention" | "urge" | "weight" | "weightEntry" | "review";
+type Step = "intention" | "urge" | "weight" | "review";
 type WeightInput = { date: string; kg: number };
 type WeightConsent = WeightInput & { expectedKg: number };
 
 const questions = {
   intention: "今日はととのう予定ある？",
   urge: "今のほてほて度はどのくらい？",
-  weight: "今日は体重を測った？",
-  weightEntry: "測った日の体重を教えてね。",
+  weight: "測っていたら、今日の体重を教えてね。",
   review: "答えた分を残しておく？",
 } satisfies Record<Step, string>;
 
-const stepNumbers = { intention: 1, urge: 2, weight: 3, weightEntry: 3, review: 3 } satisfies Record<Step, number>;
+const stepNumbers = { intention: 1, urge: 2, weight: 3, review: 3 } satisfies Record<Step, number>;
 const urgeLevels = [1, 2, 3, 4, 5];
 
 export function DailyPrompt({
@@ -49,8 +48,7 @@ export function DailyPrompt({
   const [consent, setConsent] = useState<WeightConsent>();
   const [weightError, setWeightError] = useState("");
 
-  const date = step === "weightEntry" && measurementDate ? measurementDate : jstCalendarDay(getNow());
-  const existingKg = weightsByDate.get(date);
+  const existingKg = measurementDate ? weightsByDate.get(measurementDate) : undefined;
   const replacedKg = weight ? weightsByDate.get(weight.date) ?? null : null;
   const needsConsent = weight != null && replacedKg != null && weight.kg !== replacedKg;
   const hasConsent = !needsConsent || (consent?.date === weight.date && consent.kg === weight.kg && consent.expectedKg === replacedKg);
@@ -81,19 +79,17 @@ export function DailyPrompt({
   };
 
   const answerUrge = (level?: number) => {
-    setUrge(level == null ? undefined : { level, occurredAt: new Date(getNow()).toISOString() });
-    setStep("weight");
-  };
-
-  const enterWeight = () => {
-    const currentDate = jstCalendarDay(getNow());
+    const now = getNow();
+    const currentDate = jstCalendarDay(now);
+    setUrge(level == null ? undefined : { level, occurredAt: new Date(now).toISOString() });
     if (measurementDate !== currentDate) setWeightText("");
     setMeasurementDate(currentDate);
     setWeightError("");
-    setStep("weightEntry");
+    setStep("weight");
   };
 
   const skipWeight = () => {
+    setWeightText("");
     setWeight(undefined);
     setConsent(undefined);
     setWeightError("");
@@ -113,7 +109,7 @@ export function DailyPrompt({
 
   const goBack = () => {
     const previous = {
-      intention: "intention", urge: "intention", weight: "urge", weightEntry: "weight", review: weight ? "weightEntry" : "weight",
+      intention: "intention", urge: "intention", weight: "urge", review: "weight",
     } satisfies Record<Step, Step>;
     setWeightError("");
     setStep(previous[step]);
@@ -169,31 +165,22 @@ export function DailyPrompt({
               <button type="button" className={secondaryButton} disabled={busy} onClick={() => answerUrge()}>答えずに進む</button>
             </>
           )}
-          {(step === "weight" || step === "weightEntry") && (
-            <>
+          {step === "weight" && measurementDate && (
+            <form className="grid gap-2" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) confirmWeight(); }}>
               <p className="text-sm text-[var(--dim)]">
-                測定日 {fmtShortDate(date)}
+                測定日 {fmtShortDate(measurementDate)}
                 {existingKg != null && <span className="ml-2 font-bold">記録済み {existingKg} kg</span>}
               </p>
-              {step === "weight" ? (
-                <>
-                  <button type="button" className={primaryButton} disabled={busy} onClick={enterWeight}>測った</button>
-                  <button type="button" className={secondaryButton} disabled={busy} onClick={skipWeight}>測ってない</button>
-                </>
-              ) : (
-                <>
-                  <label className="grid gap-1 text-sm font-bold">
-                    体重（kg）
-                    <input className={field} type="number" inputMode="decimal" min={20} max={300} step={0.1}
-                      placeholder="例：68.0" value={weightText} disabled={busy}
-                      onChange={(event) => { setWeightText(event.currentTarget.value); setWeightError(""); }} />
-                  </label>
-                  {weightError && <p role="alert" className="text-sm font-bold text-[var(--accent-deep)]">{weightError}</p>}
-                  <button type="button" className={primaryButton} disabled={busy} onClick={confirmWeight}>確認へ進む</button>
-                </>
-              )}
-              <button type="button" className={secondaryButton} disabled={busy} onClick={skipWeight}>答えずに進む</button>
-            </>
+              <label className="grid gap-1 text-sm font-bold">
+                体重（kg）
+                <input className={field} type="number" inputMode="decimal" min={20} max={300} step={0.1}
+                  placeholder="例：68.0" value={weightText} disabled={busy} aria-invalid={Boolean(weightError)}
+                  onChange={(event) => { setWeightText(event.currentTarget.value); setWeightError(""); }} />
+              </label>
+              {weightError && <p role="alert" className="text-sm font-bold text-[var(--accent-deep)]">{weightError}</p>}
+              <button type="submit" className={primaryButton} disabled={busy}>確認へ進む</button>
+              <button type="button" className={secondaryButton} disabled={busy} onClick={skipWeight}>測ってない</button>
+            </form>
           )}
           {step === "review" && (
             <>
