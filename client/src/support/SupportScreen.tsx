@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { allowsOtomo } from "../../../server/src/record-companion";
 import { api } from "../api";
 import { CounselingScreen } from "../counseling/CounselingScreen";
@@ -29,13 +29,14 @@ import { useClock } from "./useSupport";
 type View = "home" | "hold" | "plans" | "survey" | "review" | "session" | "counseling";
 type Turn = { step: Step; text: string; mood: Mood };
 
-export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPause, openHold, invalidate, confirm, onHoldStarted, onOpenRest }: {
+export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPause, openHold, openPlanOnEntry, invalidate, confirm, onHoldStarted, onOpenRest }: {
   mode: Mode;
   data: SupportData;
   records?: readonly RecordItem[];
   pausedSurvey?: PausedSurvey;
   onPause: (draft?: PausedSurvey) => void;
   openHold: boolean;
+  openPlanOnEntry?: boolean;
   offset: number;
   invalidate: () => Promise<void>;
   confirm: ConfirmHoldImpact;
@@ -144,6 +145,11 @@ export function SupportScreen({ mode, data, records, offset, pausedSurvey, onPau
     } else if (data.plans.length === 0) edit(emptySetup);
     else move("plans");
   }
+
+  const enterPlan = useEffectEvent(openSupport);
+  useEffect(() => {
+    if (openPlanOnEntry) enterPlan();
+  }, [openPlanOnEntry]);
 
   function openCounselingPlan(handoff: CounselingHandoff) {
     if (pending || pausedSurvey) { openSupport(); return; }

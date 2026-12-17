@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOtomo } from "../otomo/OtomoProvider";
+import { useProfile } from "../profile/useProfile";
 import type { RecordItem } from "../records/types";
 import { Guide } from "./Guide";
 import { primaryButton, secondaryButton, type Setup } from "./model";
@@ -16,14 +17,15 @@ export function AskTotomaru({ setup, preferences, records, target, disabled, onA
   onLeaveBlank?: () => void;
 }) {
   const { items, loading, failed } = useOtomo();
+  const { otomo } = useProfile();
   const [open, setOpen] = useState(false);
   const [showAlternative, setShowAlternative] = useState(false);
   const panelTitle = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const fields = suggestionFields(setup, target);
-  const suggestions = useMemo(() => open ? suggestPlan(setup, target, preferences, records ?? [], items) : undefined,
-    [open, setup, target, preferences, records, items]);
+  const suggestions = useMemo(() => open ? suggestPlan(setup, target, preferences, records ?? [], items, otomo) : undefined,
+    [open, setup, target, preferences, records, items, otomo]);
   const suggestion = showAlternative ? suggestions?.alternative ?? suggestions?.first : suggestions?.first;
 
   useEffect(() => {

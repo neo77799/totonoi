@@ -11,10 +11,11 @@ export const dailyCheckInQueryKey = (mode: Mode) => ["dailyCheckIn", mode] as co
 type Snapshot = ApiResponse<typeof api, "getDailyCheckIn"> & { receivedAt: number; offset: number };
 type Claim = { mode: Mode; day: string; token: string; release: () => void };
 
-export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
+export function useDailyCheckIn({ mode, enabled, canOpen, manual = false, invalidateRecords }: {
   mode: Mode;
   enabled: boolean;
   canOpen: boolean;
+  manual?: boolean;
   invalidateRecords: () => Promise<void>;
 }) {
   const client = useQueryClient();
@@ -28,6 +29,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   const offset = snapshot?.offset ?? 0;
   const [clock, setClock] = useState(Date.now);
   const [visit, setVisit] = useState(0);
+  const [manualDay, setManualDay] = useState<string>();
   const [visible, setVisible] = useState(() => !document.hidden);
   const [claims, setClaims] = useState<Partial<Record<Mode, Claim>>>({});
   const claim = claims[mode];
@@ -46,6 +48,8 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   const day = dailyCheckInDay(now);
   const calendarDay = jstCalendarDay(now);
   const current = snapshot?.day === day ? snapshot : undefined;
+  const manualKey = `${mode}:${day}`;
+  const shouldOpen = canOpen && (!manual || manualDay === manualKey);
   const dialogVisible = !!claim && canOpen && visible && (claim.day === day || displayed.current.has(claim.token));
   const getNow = () => Date.now() + offset;
 
@@ -118,7 +122,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
   }, [canOpen, claim, claimAvailableAt, client, day, enabled, mode, offset, visible, visit]);
 
   useEffect(() => {
-    if (!enabled || !canOpen || !visible || claim || !current || status.isFetching) return;
+    if (!enabled || !shouldOpen || !visible || claim || !current || status.isFetching) return;
     const id = `${mode}:${day}`;
     if (inFlight.current.has(id) || failedVisit.current.get(id) === visit || closedVisit.current.get(id) === visit) return;
     const previousToken = retryTokens.current.get(id) ?? readClaimToken(mode, day);
@@ -153,7 +157,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     void acquire().catch(() => {
       failedVisit.current.set(id, visit);
     }).finally(() => inFlight.current.delete(id));
-  }, [canOpen, claim, client, current?.status, day, enabled, mode, status.isFetching, visible, visit]);
+  }, [shouldOpen, claim, client, current?.status, day, enabled, mode, status.isFetching, visible, visit]);
 
   function releaseClaim(current: Claim) {
     if (held.current.get(current.mode) !== current) return;
@@ -191,6 +195,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     },
     onMutate: () => setError(""),
     onSuccess: async (_result, { claim: answerClaim, answers }) => {
+      setManualDay(undefined);
       clearClaimToken(answerClaim.mode, answerClaim.day, answerClaim.token);
       client.setQueryData<Snapshot>(dailyCheckInQueryKey(answerClaim.mode), (old) => old?.day === answerClaim.day
         ? { ...old, status: answers ? "saved" : "skipped", intention: answers?.intention ?? null } : old);
@@ -217,7 +222,13 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
 
   return {
     day, calendarDay, intention: current?.intention ?? null, claim, dialogVisible, getNow, enterHome,
+    manualAvailable: manual && current?.status != null && current.status !== "saved" && current.status !== "skipped",
+    openManually: () => {
+      setManualDay(manualKey);
+      enterHome();
+    },
     discardDraft: (dataset: Mode) => {
+      setManualDay((requested) => requested?.startsWith(`${dataset}:`) ? undefined : requested);
       claimGeneration.current[dataset]++;
       const active = held.current.get(dataset);
       if (active) releaseClaim(active);
@@ -235,6 +246,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, invalidateRecords }: {
     skip: () => { if (claim && !finish.isPending) finish.mutate({ claim }); },
     close: () => {
       if (!claim || finish.isPending) return;
+      setManualDay(undefined);
       closedVisit.current.set(`${claim.mode}:${claim.day}`, visit);
       setError("");
       releaseClaim(claim);

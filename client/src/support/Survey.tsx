@@ -1,5 +1,6 @@
 import type { Mood } from "../mascot/types";
 import { useOtomo } from "../otomo/OtomoProvider";
+import { useProfile } from "../profile/useProfile";
 import type { RecordItem } from "../records/types";
 import { AskTotomaru } from "./AskTotomaru";
 import { Guide } from "./Guide";
@@ -19,7 +20,8 @@ export function Survey({ step, setup, preferences, records, welcome, mood, onCho
   onReview?: () => void;
 }) {
   const { items, loading, failed, reload } = useOtomo();
-  const { prompt, choices } = questionFor(step, setup, preferences, items);
+  const { pace } = useProfile();
+  const { prompt, choices } = questionFor(step, setup, preferences, items, pace);
   return (
     <section className={card} aria-label="ととのいサポートの相談">
       <div className="mb-4 flex items-center justify-between gap-3">

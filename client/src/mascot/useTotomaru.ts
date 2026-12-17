@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { address, type Profile } from "../profile/model";
 import { tokyoParts } from "../records/dates";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 import { TOTOMARU_GREETINGS, TOTOMARU_MESSAGES, type GreetingBand } from "./messages";
@@ -29,6 +30,7 @@ export function useTotomaru(
   records: RecordItem[],
   urges: UrgeItem[],
   weights: WeightItem[],
+  profile: Profile = {},
 ) {
   const [messageSeed, setMessageSeed] = useState(() => Math.floor(Math.random() * 1000));
   /* 挨拶は開いたときと4タップごとに付ける（毎回だと挨拶ばかりになるため） */
@@ -70,7 +72,10 @@ export function useTotomaru(
     const sayWithGreeting = (pool: string[], vars: Record<string, string | number> = {}) => {
       const body = say(pool, vars);
       if (messageTapCount % 4 !== 0) return body;
-      return `${pickTotomaru(TOTOMARU_GREETINGS[greetingBand()], messageSeed, 3)}${body}`;
+      const greeting = profile.tone === "gentle" ? "来てくれてありがとう。今日も自分のペースでね。"
+        : profile.tone === "playful" ? "おっ、来たね。ととまるはここだよ。"
+        : pickTotomaru(TOTOMARU_GREETINGS[greetingBand()], messageSeed, 3);
+      return address(profile, greeting + body);
     };
     const days = stats.sinceLast ?? 0;
     if (reaction && reactionDetail.dialogue) return reactionDetail.dialogue.text;

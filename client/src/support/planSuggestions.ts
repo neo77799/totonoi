@@ -1,5 +1,6 @@
 import { allowsOtomo } from "../../../server/src/record-companion";
 import type { OtomoItem } from "../otomo/model";
+import type { Profile } from "../profile/model";
 import type { RecordItem } from "../records/types";
 import type { Setup } from "./model";
 import { methodsFor, type Preferences } from "./surveyFlow";
@@ -34,7 +35,7 @@ export function suggestionFields(setup: Setup, target: SuggestionTarget) {
 }
 
 export function suggestPlan(setup: Setup, target: SuggestionTarget, preferences: Preferences,
-  records: readonly RecordItem[], items: readonly OtomoItem[]) {
+  records: readonly RecordItem[], items: readonly OtomoItem[], usualOtomo?: Profile["otomo"]) {
   const fields = suggestionFields(setup, target);
   const recent = [...records].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
   const methodChoices = fields.method ? methodsFor(setup.partner) : [];
@@ -50,6 +51,13 @@ export function suggestPlan(setup: Setup, target: SuggestionTarget, preferences:
   const isShort = preferences.pace === "short" || (preferences.minutes != null && preferences.minutes <= 10);
   const imagination = isShort ? visible.find(({ reaction }) => reaction === "imagination") : undefined;
   const otomos = [...new Set([...familiar, ...(imagination ? [imagination] : []), ...visible])];
+  if (usualOtomo === "different" && familiar.length) {
+    const different = otomos.findIndex((item) => !familiar.includes(item));
+    if (different > 0) {
+      const [candidate] = otomos.splice(different, 1);
+      if (candidate) otomos.unshift(candidate);
+    }
+  }
 
   const proposal = (method?: string, otomo?: OtomoItem): PlanSuggestion | undefined => {
     if (!method && !otomo) return;

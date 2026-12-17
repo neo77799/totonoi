@@ -56,11 +56,11 @@ function TotomaruGreeting({ hold, offset, mood, message, onNext }: {
       <button
         type="button"
         aria-label="ととまるのひとことを変える"
-        className="relative mb-3 flex-1 rounded-3xl bg-[var(--surface)] p-3.5 text-left shadow-sm transition active:scale-[0.99]"
+        className="relative mb-3 min-w-0 flex-1 rounded-3xl bg-[var(--surface)] p-3.5 text-left shadow-sm transition active:scale-[0.99]"
         onClick={() => greeting ? setLine((previous) => previous + 1) : onNext()}
       >
         <span className="absolute -left-2 bottom-6 h-4 w-4 rotate-45 bg-[var(--surface)]" aria-hidden="true" />
-        <span className="relative block text-[15px] leading-relaxed font-bold">
+        <span className="relative block break-words text-[15px] leading-relaxed font-bold">
           {greeting && hold ? greeting.text.replaceAll("{remaining}", remaining(hold.deadline - now)) : message}
         </span>
       </button>
@@ -70,7 +70,7 @@ function TotomaruGreeting({ hold, offset, mood, message, onNext }: {
 
 export function HomeScreen({
   today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping, hold, timeOffset,
-  dailyIntention, outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest, editRecord, editUrge,
+  dailyIntention, profileControls, outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest, editRecord, editUrge,
 }: {
   today: string;
   records: RecordItem[];
@@ -79,6 +79,7 @@ export function HomeScreen({
   todayWeight: number | undefined;
   previousWeight: WeightItem | null;
   dailyIntention?: ReactNode;
+  profileControls?: ReactNode;
   mood: Mood;
   message: string;
   stamping: boolean;
@@ -105,6 +106,7 @@ export function HomeScreen({
       <section className="pt-3">
         <TotomaruGreeting hold={hold} offset={timeOffset} mood={mood} message={message} onNext={onNextMessage} />
 
+        {profileControls}
         {dailyIntention}
         {outcome && <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />}
         {hold && <HoldStatus hold={hold} offset={timeOffset} onOpen={onOpenHold} />}

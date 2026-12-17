@@ -1,5 +1,6 @@
 import { allowsOtomo, emptyOtomo } from "../../../server/src/record-companion";
 import type { Mood } from "../mascot/types";
+import type { Profile } from "../profile/model";
 import { currentOtomo, otomoLabel, type OtomoItem } from "../otomo/model";
 import { COMPANION_KINDS, COMPANION_LABELS } from "../records/companion/model";
 import { METHODS_PARTNER, METHODS_SELF, URGE_LABELS } from "../records/labels";
@@ -32,7 +33,8 @@ export function methodsFor(partner: Setup["partner"]) {
   return partner === "self" ? METHODS_SELF.filter((method) => method !== "ゆめの中で") : partner === "partner" ? METHODS_PARTNER : [];
 }
 
-export function questionFor(step: Step, setup: Setup, preferences: Preferences, items: readonly OtomoItem[]): { prompt: string; choices: Choice[] } {
+export function questionFor(step: Step, setup: Setup, preferences: Preferences, items: readonly OtomoItem[],
+  usualPace?: Profile["pace"]): { prompt: string; choices: Choice[] } {
   switch (step) {
     case "mood": {
       const choices: Choice[] = [
@@ -48,6 +50,8 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
     case "time": {
       const short = preferences.pace === "short";
       const options = short ? [5, 10, 15] : [15, 30, 60];
+      const preferred = usualPace === "short" ? (short ? 10 : 15) : usualPace === "slow" ? (short ? 15 : 30) : null;
+      if (preferred != null) options.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred));
       return { prompt: short ? "終わりの目安を決めておく？" : "時間はどれくらいありそう？", choices: [
         ...options.map((minutes): Choice => ({ label: `${minutes}分くらい`, preferences: { minutes }, selected: preferences.minutes === minutes, reply: `${minutes}分くらいを目安にしようね。` })),
         { label: "目安は決めない", preferences: { minutes: null }, reply: "うん、時間は決めずにいこう。" },

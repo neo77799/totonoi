@@ -17,6 +17,9 @@ import { HomeScreen } from "./home/HomeScreen";
 import { useHoldOutcome } from "./home/useHoldOutcome";
 import { useTotomaru } from "./mascot/useTotomaru";
 import { OtomoProvider } from "./otomo/OtomoProvider";
+import { nextRestQuestion } from "./profile/model";
+import { ProfileSetup } from "./profile/ProfileForms";
+import { ProfileContext, useProfileSettings } from "./profile/useProfile";
 import { dateKey, localInputValue, tokyoParts } from "./records/dates";
 import { HistorySheet } from "./records/history/HistorySheet";
 import { ShopHistoryProvider } from "./records/companion/ShopHistoryProvider";
@@ -34,6 +37,7 @@ import { SettingsSheet } from "./settings/SettingsSheet";
 import { useAppearance } from "./settings/useAppearance";
 import { usePrivacy } from "./settings/usePrivacy";
 import { GraphScreen } from "./stats/GraphScreen";
+import { secondaryButton } from "./support/model";
 import { RestEntry } from "./support/rest/RestEntry";
 import { RestSheet } from "./support/rest/RestSheet";
 import { SupportScreen } from "./support/SupportScreen";
@@ -44,12 +48,16 @@ import { useSupport } from "./support/useSupport";
 export function App() {
   const { appearance, changeAppearance } = useAppearance();
   const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
+  const profileSettings = useProfileSettings(effectiveMode);
+  const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
   const [openHold, setOpenHold] = useState(false);
+  const [openSupport, setOpenSupport] = useState(false);
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [testPresetRevision, setTestPresetRevision] = useState(0);
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
@@ -66,14 +74,17 @@ export function App() {
   }, [hidden, dismiss]);
 
   useEffect(() => {
-    if (hidden || holdMessage) setRest(undefined);
+    if (hidden || holdMessage) {
+      setRest(undefined);
+      setProfileOpen(false);
+    }
   }, [hidden, holdMessage]);
 
   const today = dateKey(new Date());
   const { monthCursor, selected, setSelected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
   const { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats } =
     useRecordData(query.data, today);
-  const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights);
+  const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights, profile);
   const {
     sheet, urgeSheet, weightSheetOpen, sheetError, urgeError, weightError,
     setSheetError, setUrgeError, setWeightError,
@@ -95,6 +106,7 @@ export function App() {
     clearReaction();
     setPausedSurvey(undefined);
     setRest(undefined);
+    setProfileOpen(false);
     setHistoryOpen(false);
     setMode(m);
     setSelected(today);
@@ -108,8 +120,10 @@ export function App() {
   };
 
   function openTestPreset(preset: TestPresetId) {
+    profileSettings.resetTest();
     setTestPresetRevision((revision) => revision + 1);
     setOpenHold(false);
+    setOpenSupport(false);
     switchMode("test");
     goToToday();
     setTab(preset === "timer" ? "support" : preset === "history" ? "calendar" : "home");
@@ -124,23 +138,33 @@ export function App() {
 
   const openHoldDetails = () => {
     setOpenHold(true);
+    setOpenSupport(false);
     setTab("support");
   };
 
   const ready = query.data && mode !== null;
   const homeVisible = tab === "home" && !!ready && !hidden;
-  const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !dayOpen &&
+  const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !profileOpen && !dayOpen &&
     !sheet && !urgeSheet && !weightSheetOpen && !historyOpen;
-  const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, invalidateRecords: invalidate,
+  const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, manual: profile.checkIn === "manual", invalidateRecords: invalidate,
     canOpen: homeAvailable && support.isSuccess && !support.data?.sessions.some((session) => session.state === "running") });
+  const showProfileIntro = !profile.introduced && homeAvailable && !daily.dialogVisible;
   const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data, homeAvailable && !daily.dialogVisible);
   const recordUrgeNow = () => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false });
+  const shortcuts = {
+    record: { label: "記録を追加", open: () => openSheet("記録を追加", blankForm(localInputValue(new Date()))) },
+    weight: { label: "体重を入力", open: openWeightSheet },
+    hold: { label: "おあずけを開く", open: openHoldDetails },
+    support: { label: "ととのいサポートを開く", open: () => { setOpenHold(false); setOpenSupport(true); setTab("support"); } },
+  };
+  const shortcut = profile.shortcut && shortcuts[profile.shortcut];
 
   return (
+    <ProfileContext.Provider value={profile}>
     <OtomoProvider mode={effectiveMode}>
     <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <div inert={hidden || holdMessage != null || restOpen || daily.dialogVisible}>
+      <div inert={hidden || holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -173,6 +197,23 @@ export function App() {
               mood={mood}
               message={message}
               stamping={stamp.isPending}
+              profileControls={showProfileIntro || shortcut || daily.manualAvailable ? (
+                <div className="mb-3">
+                  {showProfileIntro && (
+                    <section aria-label="ととまるからの案内" className="mb-2 rounded-3xl bg-[var(--surface)] p-3.5">
+                      <p className="mb-2 text-sm font-bold">ととまるに、きみの好みを教えてくれる？</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className={secondaryButton} onClick={() => setProfileOpen(true)}>答えてみる</button>
+                        <button type="button" className={secondaryButton} onClick={() => profileSettings.update({ introduced: true })}>今はいい</button>
+                      </div>
+                    </section>
+                  )}
+                  <div className="flex flex-wrap gap-2 empty:hidden">
+                    {shortcut && <button type="button" className={secondaryButton} onClick={shortcut.open}>{shortcut.label}</button>}
+                    {daily.manualAvailable && <button type="button" className={secondaryButton} onClick={daily.openManually}>今日の相談</button>}
+                  </div>
+                </div>
+              ) : undefined}
               dailyIntention={daily.intention && <DailyIntentionCard consultationDate={daily.day} calendarDate={daily.calendarDay}
                 intention={daily.intention} busy={daily.changing} error={daily.intentionError} onChange={daily.changeIntention} />}
               hold={activeHold}
@@ -194,7 +235,7 @@ export function App() {
             support.data ? (
               <SupportScreen key={effectiveMode === "test" ? `test-${testPresetRevision}` : "prod"}
                 mode={effectiveMode} data={support.data} offset={support.data.offset}
-                openHold={openHold} onOpenRest={(onFinished) => setRest({ onFinished })}
+                openHold={openHold} openPlanOnEntry={openSupport} onOpenRest={(onFinished) => setRest({ onFinished })}
                 records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -232,6 +273,7 @@ export function App() {
 
         <BottomTabs tab={tab} onChange={(next) => {
           setOpenHold(false);
+          setOpenSupport(false);
           setHistoryOpen(false);
           setTab(next);
           if (next === "home") daily.enterHome();
@@ -254,6 +296,9 @@ export function App() {
           <SettingsSheet
             mode={effectiveMode}
             appearance={appearance}
+            profile={profile}
+            onProfile={profileSettings.update}
+            onProfileSetup={() => { closeSettings(); setProfileOpen(true); }}
             onAppearance={changeAppearance}
             hideOnOpen={hideOnOpen}
             onHideOnOpen={changeHideOnOpen}
@@ -347,9 +392,15 @@ export function App() {
       </div>
       {rest && !hidden && !holdMessage && (
         <RestSheet onClose={() => setRest(undefined)} onHide={() => setHidden(true)}
+          question={!rest.onFinished && mode != null ? nextRestQuestion(profile, daily.day) : undefined}
+          onQuestionOpen={(field) => profileSettings.update({ lastRestQuestion: { field, day: daily.day } })}
+          onAnswer={(field, value) => profileSettings.update({ [field]: value })}
           onFinished={rest.onFinished && (() => { setRest(undefined); rest.onFinished?.(); })}
           onRecord={mode == null || rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
       )}
+      {profileOpen && !hidden && !holdMessage && <ProfileSetup profile={profile}
+        onSave={(changes) => { profileSettings.update(changes); setProfileOpen(false); }}
+        onClose={() => { profileSettings.update({ introduced: true }); setProfileOpen(false); }} />}
       {daily.claim && <DailyPrompt key={daily.claim.token} consultationDate={daily.claim.day} weightsByDate={weightByDate}
         visible={daily.dialogVisible} getNow={daily.getNow} busy={daily.busy} error={daily.error}
         onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} onHide={() => setHidden(true)} />}
@@ -358,5 +409,6 @@ export function App() {
     </div>
     </ShopHistoryProvider>
     </OtomoProvider>
+    </ProfileContext.Provider>
   );
 }

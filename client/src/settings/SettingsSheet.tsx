@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { TestPresetId } from "../../../server/src/test-data/presets";
 import type { Data, Mode } from "../records/types";
+import type { Profile } from "../profile/model";
+import { ProfileSettings } from "../profile/ProfileForms";
 import { OtomoSettings } from "./OtomoSettings";
 import { TestPresetSettings } from "./TestPresetSettings";
 import { appearanceChoices, type Appearance } from "./useAppearance";
@@ -9,6 +11,9 @@ export function SettingsSheet({
   mode,
   appearance,
   onAppearance,
+  profile,
+  onProfile,
+  onProfileSetup,
   counts,
   resetting,
   testPreset,
@@ -22,6 +27,9 @@ export function SettingsSheet({
   mode: Mode;
   appearance: Appearance;
   onAppearance: (appearance: Appearance) => void;
+  profile: Profile;
+  onProfile: (changes: Partial<Profile>) => void;
+  onProfileSetup: () => void;
   counts: Data["counts"] | undefined;
   resetting: boolean;
   testPreset: TestPresetId;
@@ -89,7 +97,9 @@ export function SettingsSheet({
             ))}
           </div>
 
-          <p className="mb-2 text-sm font-bold">表示・記録するデータ</p>
+          <ProfileSettings key={mode} profile={profile} onChange={onProfile} onSetup={onProfileSetup} />
+
+          <p className="mt-5 mb-2 text-sm font-bold">表示・記録するデータ</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
