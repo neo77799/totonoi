@@ -47,7 +47,7 @@ export function WeightSheet({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true" aria-label="体重を記録">
       <button type="button" aria-label="閉じる" className="absolute inset-0 h-full w-full" onClick={onClose} />
       <form
-        className="sheet-up pb-safe relative w-full max-w-md rounded-t-[28px] bg-[var(--surface)] p-5 sm:rounded-[28px]"
+        className="sheet-up relative max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] bg-[var(--surface)] px-5 pt-5 pb-[calc(1.25rem_+_env(safe-area-inset-bottom))] sm:rounded-[28px]"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -62,14 +62,11 @@ export function WeightSheet({
             ×
           </button>
         </div>
-        <p className="mb-4 text-sm text-[var(--dim)]">
-          今日（{fmtDate(date)}）の体重です。
-          {todayKg != null
-            ? `記録済みの ${todayKg}kg を上書きできます。`
-            : previous
-              ? `前回は${fmtShortDate(previous.date)}の ${previous.kg}kg でした。`
-              : "はじめての記録ですね。"}
-        </p>
+        <div className="mb-4 grid gap-0.5 text-sm text-[var(--dim)]">
+          <p>{fmtDate(date)}</p>
+          {todayKg != null ? <p>記録済み <strong className="tabular-nums">{todayKg} kg</strong></p>
+            : previous && <p>前回 <strong className="tabular-nums">{previous.kg} kg</strong>（{fmtShortDate(previous.date)}）</p>}
+        </div>
 
         <label className="mb-1 block text-sm font-bold" htmlFor="weight-kg">体重（kg）</label>
         <div className="flex items-stretch gap-2">
