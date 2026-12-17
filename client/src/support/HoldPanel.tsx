@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useDialogue } from "./dialogue";
 import { Guide } from "./Guide";
-import { card, field, formatSupportDate, inputDate, primaryButton, remaining, secondaryButton, type Hold } from "./model";
+import { card, field, formatSupportDate, holdPhase, inputDate, primaryButton, remaining, secondaryButton, type Hold } from "./model";
 import { useClock } from "./useSupport";
 
 const DAY_MS = 86400000;
@@ -36,8 +36,7 @@ export function HoldPanel({ active, now, busy, running, onStart, onSupport }: {
   const deadline = duration === "custom" ? new Date(custom + "+09:00").getTime() : now + duration * DAY_MS;
   const canStart = deadline > now && !busy && !running;
   const left = active ? active.deadline - now : 0;
-  const scene = active ? left <= 60 * 60000 ? "holdSoon" : active.deadline - active.startedAt >= 3 * DAY_MS ? "holdLong" : "holdActive"
-    : running ? "holdBlockedByTimer" : "holdSetup";
+  const scene = active ? holdPhase(active, now) : running ? "holdBlockedByTimer" : "holdSetup";
   const dialogue = useDialogue(scene, { remaining: active ? remaining(left) : undefined });
 
   return (

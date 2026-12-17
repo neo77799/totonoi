@@ -8,6 +8,11 @@ import type { SessionSetup } from "../../../server/src/support/types";
 export type SupportData = ApiResponse<typeof api, "listSupport">;
 export type Hold = SupportData["holds"][number];
 export const visibleHoldEnd = (hold: Hold) => Math.min(hold.deadline, hold.endedAt ?? Infinity, hold.firstRecordAt ?? Infinity);
+export function holdPhase(hold: Pick<Hold, "startedAt" | "deadline">, now: number) {
+  const hour = 3_600_000;
+  if (hold.deadline - now <= hour) return "holdSoon";
+  return hold.deadline - hold.startedAt >= 72 * hour ? "holdLong" : "holdActive";
+}
 export type Session = SupportData["sessions"][number];
 export type Setup = SessionSetup;
 

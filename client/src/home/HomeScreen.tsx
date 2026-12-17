@@ -1,4 +1,6 @@
+import { useState, type ReactNode } from "react";
 import { FlameIcon, ScaleIcon } from "../components/markers";
+import { holdGreetingFor } from "./holdGreetings";
 import { HoldOutcomeCard } from "./HoldOutcomeCard";
 import type { HoldOutcome } from "./useHoldOutcome";
 import { Totomaru } from "../mascot/Totomaru";
@@ -10,7 +12,7 @@ import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 import type { Stats } from "../stats/calculateStats";
 import { HoldStatus } from "../support/HoldPanel";
 import { RestEntry } from "../support/rest/RestEntry";
-import type { Hold } from "../support/model";
+import { remaining, type Hold } from "../support/model";
 import { useClock } from "../support/useSupport";
 
 function StampControl({ hold, offset, stamping, stampedToday, onStamp }: {
@@ -32,6 +34,37 @@ function StampControl({ hold, offset, stamping, stampedToday, onStamp }: {
         {stamping ? "記録中…" : stampedToday ? "＋ もう1回ととのった" : "いまととのった"}
       </button>
     </>
+  );
+}
+
+function TotomaruGreeting({ hold, offset, mood, message, onNext }: {
+  hold?: Hold;
+  offset: number;
+  mood: Mood;
+  message: string;
+  onNext: () => void;
+}) {
+  const now = useClock(offset, hold != null);
+  const greetings = holdGreetingFor(hold, now);
+  const [line, setLine] = useState(() => Math.floor(Math.random() * 10_000));
+  const greeting = greetings?.[line % greetings.length];
+  return (
+    <div className="flex items-end gap-2">
+      <div className="h-24 w-24 shrink-0 sm:h-32 sm:w-32">
+        <Totomaru mood={greeting?.mood ?? mood} />
+      </div>
+      <button
+        type="button"
+        aria-label="ととまるのひとことを変える"
+        className="relative mb-3 flex-1 rounded-3xl bg-[var(--surface)] p-3.5 text-left shadow-sm transition active:scale-[0.99]"
+        onClick={() => greeting ? setLine((previous) => previous + 1) : onNext()}
+      >
+        <span className="absolute -left-2 bottom-6 h-4 w-4 rotate-45 bg-[var(--surface)]" aria-hidden="true" />
+        <span className="relative block text-[15px] leading-relaxed font-bold">
+          {greeting && hold ? greeting.text.replaceAll("{remaining}", remaining(hold.deadline - now)) : message}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -70,20 +103,7 @@ export function HomeScreen({
   return (
     <>
       <section className="pt-3">
-        <div className="flex items-end gap-2">
-          <div className="h-24 w-24 shrink-0 sm:h-32 sm:w-32">
-            <Totomaru mood={mood} />
-          </div>
-          <button
-            type="button"
-            aria-label="ととまるのひとことを変える"
-            className="relative mb-3 flex-1 rounded-3xl bg-[var(--surface)] p-3.5 text-left shadow-sm transition active:scale-[0.99]"
-            onClick={onNextMessage}
-          >
-            <span className="absolute -left-2 bottom-6 h-4 w-4 rotate-45 bg-[var(--surface)]" aria-hidden="true" />
-            <span className="relative block text-[15px] leading-relaxed font-bold">{message}</span>
-          </button>
-        </div>
+        <TotomaruGreeting hold={hold} offset={timeOffset} mood={mood} message={message} onNext={onNextMessage} />
 
         {dailyIntention}
         {outcome && <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />}
@@ -159,4 +179,3 @@ export function HomeScreen({
     </>
   );
 }
-import type { ReactNode } from "react";
