@@ -10,13 +10,13 @@ type Catalog = {
   revision: number;
   loading: boolean;
   failed: boolean;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<{ data?: { items: OtomoItem[]; revision: number }; isError: boolean }>;
   save: (items: OtomoItem[], revision: number) => Promise<void>;
 };
 
 const Context = createContext<Catalog>({
   items: DEFAULT_OTOMO, revision: 0, loading: false, failed: false,
-  reload: async () => {}, save: async () => {},
+  reload: async () => ({ isError: false }), save: async () => {},
 });
 
 export const otomoQueryKey = (mode: Mode) => ["otomo", mode] as const;
