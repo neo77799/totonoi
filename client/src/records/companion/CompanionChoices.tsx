@@ -31,8 +31,6 @@ export function CompanionChoices({ value, onChange }: {
               ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-soft)]"}`}
             onClick={() => onChange(value === kind ? null : kind)}>{COMPANION_LABELS[kind]}</button>
         ))}
-        {value && <button type="button" className="min-h-11 rounded-full bg-[var(--surface-soft)] px-4 text-sm"
-          onClick={() => onChange(null)}>区分を外す</button>}
       </div>
     </div>
   );
