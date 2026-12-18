@@ -21,10 +21,10 @@ export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]
     <>
       <h2 className="pt-2 text-base font-bold">ほてほて</h2>
       <RankTimeline
-        title="ほてほて度の推移" icon={<FlameIcon size={20} />} description="直近30日・日平均"
+        title="ほてほて度の推移" icon={<FlameIcon size={20} />} description={"直近30日の日平均・記録 " + points.length + "日"}
         points={points} range={range} color="var(--flame-deep)"
         formatTime={(time) => fmtShortDate(dateKey(new Date(time)))}
-        formatValue={(point) => `平均 ${point.value.toFixed(1)}・${point.entries.length}件`}
+        formatValue={(point) => "日平均 Lv" + point.value.toFixed(1) + "（" + point.entries.length + "件）"}
         selectedDetails={(point) => (
           <details key={point.id} className="mt-2 border-t border-[var(--border)]">
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">この日の記録</summary>

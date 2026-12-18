@@ -41,6 +41,7 @@ export function RecordRow({
           {record.measurement.cooldownMs > 0 && "（うちクールダウン " + duration(record.measurement.cooldownMs) + "）"}
         </span>
       )}
+      {record.estimatedMinutes != null && <span className="text-xs text-[var(--dim)]">目安 {record.estimatedMinutes}分</span>}
       {record.memo && <span className="w-full text-sm text-[var(--dim)]">{record.memo}</span>}
     </button>
   );

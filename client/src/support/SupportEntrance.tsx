@@ -1,13 +1,14 @@
 import { Guide } from "./Guide";
 import type { Dialogue } from "./dialogue";
 
-export function SupportEntrance({ holdStatus, supportStatus, greeting, onHold, onSupport, onCounseling }: {
+export function SupportEntrance({ holdStatus, supportStatus, greeting, onHold, onSupport, onCounseling, onShops }: {
   holdStatus: string;
   supportStatus: string;
   greeting?: Dialogue;
   onHold: () => void;
   onSupport: () => void;
   onCounseling: () => void;
+  onShops: () => void;
 }) {
   return (
     <section aria-labelledby="support-entrance-title">
@@ -29,10 +30,15 @@ export function SupportEntrance({ holdStatus, supportStatus, greeting, onHold, o
           <span className="relative mt-1 block text-xs leading-relaxed">{supportStatus}</span>
           <span className="support-entry-arrow" aria-hidden="true">›</span>
         </button>
-        <button type="button" className="support-entry support-entry--counseling col-span-full" onClick={onCounseling}>
+        <button type="button" className="support-entry support-entry--counseling" onClick={onCounseling}>
           <span className="support-entry-art" aria-hidden="true"><i /><i /><i /></span>
           <span className="relative block text-base font-bold">ととまるに相談</span>
           <span className="relative mt-1 block text-xs leading-relaxed">今日のようすを聞いてもらう</span>
+          <span className="support-entry-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" className="support-entry support-entry--plan" onClick={onShops}>
+          <span className="relative block text-base font-bold">おみせ帳</span>
+          <span className="relative mt-1 block text-xs leading-relaxed">おみせ・担当者・コース</span>
           <span className="support-entry-arrow" aria-hidden="true">›</span>
         </button>
       </div>

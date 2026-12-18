@@ -7,6 +7,7 @@ import { FIELDS } from "./action-fields";
 import { CompanionChoices, PartnerChoices } from "./companion/CompanionChoices";
 import { ShopDetailsFields } from "./companion/ShopDetailsFields";
 import { localInputValue } from "./dates";
+import { EstimatedMinutesField } from "./EstimatedMinutesField";
 import { ALL_METHODS, METHODS_PARTNER, METHODS_SELF } from "./labels";
 import type { FormState } from "./types";
 
@@ -24,6 +25,7 @@ export function RecordFormFields({
   const showOtomo = allowsOtomo(form.partner);
   const visible = items.filter((item) => !item.hidden);
   const currentLabel = otomoLabel(form);
+  const showEstimatedMinutes = !form.hasMeasurement && (form.partner === "partner" || Boolean(form.estimatedMinutes));
   const currentValue = form.otomoId && visible.some((item) => item.id === form.otomoId && item.name === currentLabel)
     ? form.otomoId : currentLabel ? "saved" : "";
   const hasDetails =
@@ -68,9 +70,14 @@ export function RecordFormFields({
         }} />
         {form.partner === "partner" && <CompanionChoices value={form.companionKind} onChange={(companionKind) => set({ companionKind })} />}
         {form.partner === "partner" && form.companionKind === "shop" && (
-          <ShopDetailsFields value={form.shopDetails} onChange={(shopDetails) => set({ shopDetails })} />
+          <ShopDetailsFields editingRecord={form.id != null} value={form.shopDetails} onChange={(shopDetails) => set({ shopDetails })} />
         )}
       </div>
+
+      {showEstimatedMinutes && (
+        <EstimatedMinutesField id={`${idPrefix}-estimate`} value={form.estimatedMinutes ?? ""}
+          onChange={(estimatedMinutes) => set({ estimatedMinutes })} />
+      )}
 
       <p className="mb-1 text-sm font-bold">どうやって</p>
       <div className="mb-3 flex flex-wrap gap-2">

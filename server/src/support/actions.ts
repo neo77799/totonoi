@@ -144,6 +144,7 @@ export const supportActions = {
         const setup = {
           ...args.setup,
           companionKind: args.setup.partner === "partner" ? args.setup.companionKind ?? null : null,
+          shopDetails: args.setup.partner === "partner" && args.setup.companionKind === "shop" ? args.setup.shopDetails : null,
           ...await setupOtomo(tx, args.dataset, args.setup),
         };
         await tx.insert(supportSessions).values({ ...args, setup, state: "running", startedAt: now });
@@ -210,7 +211,7 @@ export const supportActions = {
           occurredAt: args.occurredAt ?? new Date(session.stoppedAt).toISOString(),
           partner: args.partner === undefined ? setup.partner : args.partner,
           companionKind: args.companionKind === undefined ? setup.companionKind : args.companionKind,
-          shopDetails: args.shopDetails,
+          shopDetails: args.shopDetails === undefined ? setup.shopDetails : args.shopDetails,
           method: args.partner === undefined || args.partner === setup.partner ? setup.method : null,
           inspiration: setup.inspiration,
           otomoId: setup.otomoId,

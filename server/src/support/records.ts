@@ -4,6 +4,7 @@ import { getOtomoLabel } from "../otomo-settings";
 import { allowsOtomo, emptyOtomo } from "../record-companion";
 import type { SupportDatabase } from "./database";
 import { cancelFailureNotice, findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
+import { requireShop } from "../shop/database";
 import type { Dataset } from "../action-fields";
 
 type Record = typeof records.$inferSelect;
@@ -20,6 +21,7 @@ type Fields = {
   partner?: Record["partner"];
   companionKind?: Record["companionKind"];
   shopDetails?: Record["shopDetails"];
+  estimatedMinutes?: Record["estimatedMinutes"];
   amount?: Record["amount"];
   pleasure?: Record["pleasure"];
   memo?: Record["memo"];
@@ -62,6 +64,7 @@ export async function writeRecord(
   const requestedCompanion = args.companionKind === undefined ? before?.companionKind : args.companionKind;
   const companionKind = partner === "partner" ? requestedCompanion ?? null : null;
   const suppliedDetails = args.shopDetails === undefined ? before?.shopDetails : args.shopDetails;
+  if (companionKind === "shop" && suppliedDetails?.shopId) await requireShop(db, args.dataset, suppliedDetails.shopId);
   const shopDetails = companionKind === "shop" && suppliedDetails &&
     Object.values(suppliedDetails).some((value) => value != null && value !== "") ? suppliedDetails : null;
   const values = {
@@ -70,6 +73,7 @@ export async function writeRecord(
     partner,
     companionKind,
     shopDetails,
+    estimatedMinutes: args.estimatedMinutes === undefined ? before?.estimatedMinutes ?? null : args.estimatedMinutes,
     amount: args.amount ?? null,
     pleasure: args.pleasure ?? null,
     memo: args.memo || null,

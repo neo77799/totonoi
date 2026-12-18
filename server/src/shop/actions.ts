@@ -1,0 +1,68 @@
+import { defineAction, z } from "@hatch/space-sdk";
+import { and, eq } from "drizzle-orm";
+import { dataset } from "../action-fields";
+import { requireDataset } from "../deployment";
+import { SHOP_CATEGORIES } from "../record-companion";
+import { shopBook } from "../schema";
+import { database } from "../support/database";
+import { shopPhoneNumber, shopWebUrl, type ShopProfile } from "./model";
+
+const id = z.string().uuid();
+const name = z.string().trim().min(1).max(100);
+const short = z.string().trim().max(100).nullable();
+const profile = z.object({
+  name, category: z.enum(SHOP_CATEGORIES).nullable(), area: short,
+  url: z.string().trim().max(500).nullable(), phone: z.string().trim().max(40).nullable(),
+  memo: z.string().trim().max(200).nullable(), favorite: z.boolean(), hidden: z.boolean(),
+  staff: z.array(z.object({ id, name })).max(100),
+  presets: z.array(z.object({
+    id, name, staffId: id.nullable(), course: short,
+    durationMinutes: z.number().int().positive().nullable(),
+    priceYen: z.number().int().nonnegative().nullable(),
+  })).max(100),
+}) satisfies z.ZodType<ShopProfile>;
+
+const entry = z.object({ id, revision: z.number().int().positive(), profile });
+
+export const shopActions = {
+  listShopBook: defineAction({
+    description: "指定したデータ区分のおみせ帳を読み込みます。",
+    request: z.object({ dataset }),
+    response: z.object({ shops: z.array(entry) }),
+    async handler(ctx, args) {
+      requireDataset(args.dataset);
+      const shops = await database(ctx).select({ id: shopBook.id, revision: shopBook.revision, profile: shopBook.profile })
+        .from(shopBook).where(eq(shopBook.dataset, args.dataset));
+      return { shops };
+    },
+  }),
+  saveShopEntry: defineAction({
+    description: "指定したデータ区分のおみせと担当者・コースを保存します。",
+    request: z.object({ dataset, id, revision: z.number().int().nonnegative(), profile }),
+    response: entry,
+    async handler(ctx, args) {
+      requireDataset(args.dataset);
+      const { profile, revision, id, dataset } = args;
+      const url = profile.url ? shopWebUrl(profile.url) : null;
+      const phone = profile.phone ? shopPhoneNumber(profile.phone) : null;
+      if (profile.url && !url) throw new Error("Webページは http または https のURLを入力してください。");
+      if (profile.phone && !phone) throw new Error("電話番号の形式を確認してください。");
+      const staffIds = new Set(profile.staff.map((item) => item.id));
+      const presetIds = new Set(profile.presets.map((item) => item.id));
+      if (staffIds.size !== profile.staff.length || presetIds.size !== profile.presets.length ||
+        profile.presets.some((item) => item.staffId && !staffIds.has(item.staffId))) {
+        throw new Error("担当者とプリセットを確認してください。");
+      }
+      const db = database(ctx);
+      const values = { profile: { ...profile, url, phone }, revision: revision + 1 };
+      const [saved] = revision === 0
+        ? await db.insert(shopBook).values({ ...values, dataset, id }).onConflictDoNothing().returning()
+        : await db.update(shopBook).set(values).where(and(
+          eq(shopBook.dataset, dataset), eq(shopBook.id, id), eq(shopBook.revision, revision),
+        )).returning();
+      if (!saved) throw new Error("別の画面でおみせ帳が変わりました。開き直してください。");
+      ctx.invalidateQueries();
+      return { id: saved.id, revision: saved.revision, profile: saved.profile };
+    },
+  }),
+};

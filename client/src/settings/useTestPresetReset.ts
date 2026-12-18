@@ -3,6 +3,7 @@ import type { TestPresetId } from "../../../server/src/test-data/presets";
 import { api } from "../api";
 import { counselingQueryKey } from "../counseling/useCounseling";
 import { dailyCheckInQueryKey } from "../daily/useDailyCheckIn";
+import { shopBookQueryKey } from "../shop/ShopBookProvider";
 import { otomoQueryKey } from "../otomo/OtomoProvider";
 
 export function useTestPresetReset(invalidate: () => Promise<void>, onReset: (preset: TestPresetId) => void) {
@@ -15,6 +16,7 @@ export function useTestPresetReset(invalidate: () => Promise<void>, onReset: (pr
         queryClient.invalidateQueries({ queryKey: counselingQueryKey("test") }),
         queryClient.invalidateQueries({ queryKey: dailyCheckInQueryKey("test") }),
         queryClient.invalidateQueries({ queryKey: otomoQueryKey("test") }),
+        queryClient.invalidateQueries({ queryKey: shopBookQueryKey("test") }),
       ]);
       onReset(preset);
     },

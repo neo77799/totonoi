@@ -4,6 +4,7 @@ import { DAILY_INTENTIONS } from "./daily/day";
 import { COMPANION_KINDS, type ShopDetails } from "./record-companion";
 import { INSPIRATIONS } from "./record-inspiration";
 import type { OtomoItem } from "./otomo";
+import type { ShopProfile } from "./shop/model";
 import type { PlanSetup, SessionSetup } from "./support/types";
 
 export const supportHolds = sqliteTable("support_holds", {
@@ -34,6 +35,7 @@ export const records = sqliteTable("records", {
   partner: text("partner", { enum: ["self", "partner"] }),
   companionKind: text("companion_kind", { enum: COMPANION_KINDS }),
   shopDetails: text("shop_details", { mode: "json" }).$type<ShopDetails>(),
+  estimatedMinutes: integer("estimated_minutes"),
   amount: integer("amount"),
   pleasure: integer("pleasure"),
   memo: text("memo"),
@@ -129,3 +131,10 @@ export const supportSessions = sqliteTable("support_sessions", {
   uniqueIndex("support_one_pending_session").on(t.dataset).where(sql`${t.state} IN ('running', 'stopped')`),
   index("support_session_history").on(t.dataset, t.startedAt),
 ]);
+
+export const shopBook = sqliteTable("shop_book", {
+  dataset: text("dataset", { enum: ["prod", "test"] }).notNull(),
+  id: text("id").notNull(),
+  revision: integer("revision").notNull(),
+  profile: text("profile", { mode: "json" }).$type<ShopProfile>().notNull(),
+}, (t) => [primaryKey({ columns: [t.dataset, t.id] })]);

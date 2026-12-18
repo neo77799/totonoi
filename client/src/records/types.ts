@@ -18,6 +18,8 @@ export type FormState = {
   partner: RecordItem["partner"];
   companionKind?: CompanionKind | null;
   shopDetails?: ShopDetails | null;
+  estimatedMinutes?: string;
+  hasMeasurement?: boolean;
   amount: number | null;
   pleasure: number | null;
   memo: string;

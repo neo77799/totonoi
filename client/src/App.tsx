@@ -23,6 +23,7 @@ import { nextRestQuestion } from "./profile/model";
 import { ProfileSetup } from "./profile/ProfileForms";
 import { ProfileContext, useProfileSettings } from "./profile/useProfile";
 import { dateKey, localInputValue } from "./records/dates";
+import { ShopBookProvider } from "./shop/ShopBookProvider";
 import { ShopHistoryProvider } from "./records/companion/ShopHistoryProvider";
 import type { Mode } from "./records/types";
 import { RecordOverlays } from "./records/RecordOverlays";
@@ -39,7 +40,7 @@ import { GraphScreen } from "./stats/GraphScreen";
 import { RestEntry } from "./support/rest/RestEntry";
 import { RestSheet } from "./support/rest/RestSheet";
 import { SupportScreen } from "./support/SupportScreen";
-import type { PausedSurvey } from "./support/surveyFlow";
+import { resetSupportDrafts } from "./support/drafts";
 import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirmation";
 import { useSupport } from "./support/useSupport";
 
@@ -75,7 +76,6 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const settingsButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [testPresetRevision, setTestPresetRevision] = useState(0);
-  const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
   const support = useSupport(effectiveMode, true);
@@ -125,7 +125,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
     setSupportEntry(undefined);
     dismiss();
     clearReaction();
-    setPausedSurvey(undefined);
+    resetSupportDrafts("test");
     setRest(undefined);
     setProfileOpen(false);
     setHistoryOpen(false);
@@ -170,6 +170,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   return (
     <ProfileContext.Provider value={profile}>
     <OtomoProvider mode={effectiveMode}>
+    <ShopBookProvider mode={effectiveMode}>
     <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <div inert={hidden || holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
@@ -230,8 +231,12 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
             support.data ? (
               <SupportScreen key={effectiveMode === "test" ? `test-${testPresetRevision}` : "prod"}
                 mode={effectiveMode} data={support.data} offset={support.data.offset}
+                onNewShopRecord={(shopDetails) => openSheet("記録を追加", {
+                  ...blankForm(localInputValue(new Date())), partner: "partner", companionKind: "shop", shopDetails,
+                })}
+                onEditShopRecord={editRecord}
                 openHold={supportEntry === "hold"} openPlanOnEntry={supportEntry === "plan"} onOpenRest={(onFinished) => setRest({ onFinished })}
-                records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
+                records={!query.data || query.isError ? undefined : records}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
               <RecordsStatus loading={support.isPending} failed={support.isError} onRetry={() => support.refetch()} />
@@ -336,6 +341,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
       {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
     </ShopHistoryProvider>
+    </ShopBookProvider>
     </OtomoProvider>
     </ProfileContext.Provider>
   );
