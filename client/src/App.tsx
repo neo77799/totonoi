@@ -68,7 +68,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const profileSettings = useProfileSettings(effectiveMode);
   const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
-  const [supportEntry, setSupportEntry] = useState<"hold" | "plan">();
+  const [openHoldOnEntry, setOpenHoldOnEntry] = useState(false);
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -122,7 +122,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   function openTestPreset(preset: TestPresetId) {
     profileSettings.resetTest();
     setTestPresetRevision((revision) => revision + 1);
-    setSupportEntry(undefined);
+    setOpenHoldOnEntry(false);
     dismiss();
     clearReaction();
     resetSupportDrafts("test");
@@ -146,7 +146,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   };
 
   const openHoldDetails = () => {
-    setSupportEntry("hold");
+    setOpenHoldOnEntry(true);
     setTab("support");
   };
 
@@ -159,13 +159,6 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const showProfileIntro = !profile.introduced && homeAvailable && !daily.dialogVisible;
   const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data, homeAvailable && !daily.dialogVisible);
   const recordUrgeNow = () => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false });
-  const shortcuts = {
-    record: { label: "記録を追加", open: () => openSheet("記録を追加", blankForm(localInputValue(new Date()))) },
-    weight: { label: "体重を入力", open: openWeightSheet },
-    hold: { label: "おあずけを開く", open: openHoldDetails },
-    support: { label: "ととのいサポートを開く", open: () => { setSupportEntry("plan"); setTab("support"); } },
-  };
-  const shortcut = profile.shortcut && shortcuts[profile.shortcut];
 
   return (
     <ProfileContext.Provider value={profile}>
@@ -208,7 +201,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               message={message}
               stamping={stamp.isPending}
               profileControls={<HomeProfileControls showIntro={showProfileIntro} onStart={() => setProfileOpen(true)}
-                onDismiss={() => profileSettings.update({ introduced: true })} shortcut={shortcut}
+                onDismiss={() => profileSettings.update({ introduced: true })}
                 onCheckIn={daily.manualAvailable ? daily.openManually : undefined} />}
               dailyIntention={daily.intention && <DailyIntentionCard consultationDate={daily.day} calendarDate={daily.calendarDay}
                 intention={daily.intention} busy={daily.changing} error={daily.intentionError} onChange={daily.changeIntention} />}
@@ -235,7 +228,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
                   ...blankForm(localInputValue(new Date())), partner: "partner", companionKind: "shop", shopDetails,
                 })}
                 onEditShopRecord={editRecord}
-                openHold={supportEntry === "hold"} openPlanOnEntry={supportEntry === "plan"} onOpenRest={(onFinished) => setRest({ onFinished })}
+                openHold={openHoldOnEntry} onOpenRest={(onFinished) => setRest({ onFinished })}
                 records={!query.data || query.isError ? undefined : records}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -272,7 +265,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         </main>
 
         <BottomTabs tab={tab} onChange={(next) => {
-          setSupportEntry(undefined);
+          setOpenHoldOnEntry(false);
           setHistoryOpen(false);
           setTab(next);
           if (next === "home") daily.enterHome();

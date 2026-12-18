@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowsOtomo } from "../../../server/src/record-companion";
 import { api } from "../api";
 import { CounselingScreen } from "../counseling/CounselingScreen";
@@ -33,12 +33,11 @@ import { UntimedRecord } from "./UntimedRecord";
 
 type View = "home" | "hold" | "plans" | "survey" | "review" | "session" | "counseling" | "untimed" | "shops";
 
-export function SupportScreen({ mode, data, records, offset, openHold, openPlanOnEntry, invalidate, confirm, onHoldStarted, onOpenRest, onNewShopRecord, onEditShopRecord }: {
+export function SupportScreen({ mode, data, records, offset, openHold, invalidate, confirm, onHoldStarted, onOpenRest, onNewShopRecord, onEditShopRecord }: {
   mode: Mode;
   data: SupportData;
   records?: readonly RecordItem[];
   openHold: boolean;
-  openPlanOnEntry?: boolean;
   offset: number;
   invalidate: () => Promise<void>;
   confirm: ConfirmHoldImpact;
@@ -190,11 +189,6 @@ export function SupportScreen({ mode, data, records, offset, openHold, openPlanO
       move("session");
     } else move("plans");
   }
-
-  const enterPlan = useEffectEvent(openSupport);
-  useEffect(() => {
-    if (openPlanOnEntry) enterPlan();
-  }, [openPlanOnEntry]);
 
   function openCounselingPlan(handoff: CounselingHandoff) {
     if (pending) { openSupport(); return; }
