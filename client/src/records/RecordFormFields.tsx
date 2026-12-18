@@ -81,7 +81,7 @@ export function RecordFormFields({
             aria-pressed={form.method === m}
             className={`rounded-full px-5 py-2.5 text-sm font-bold transition ${
               form.method === m
-                ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                ? "bg-[var(--selected)] text-[var(--selected-ink)]"
                 : "bg-[var(--surface-soft)] text-[var(--text)]"
             }`}
             onClick={() => set({ method: form.method === m ? "" : m })}

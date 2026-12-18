@@ -48,7 +48,7 @@ export function RecordSheet({
           <button
             type="button"
             disabled={saving || !form.datetime || (isFuture && !futureOk)}
-            className="mb-2 w-full rounded-full bg-[var(--accent)] py-4 text-base font-bold text-[var(--on-accent)] shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+            className="mb-2 w-full rounded-full bg-[var(--action)] py-4 text-base font-bold text-[var(--action-ink)] shadow-sm transition active:scale-[0.98] disabled:opacity-50"
             onClick={() => onSave(form)}
           >
             {saving ? "保存中…" : "保存する"}
@@ -58,7 +58,7 @@ export function RecordSheet({
               {confirmDelete ? (
                 <div className="flex items-center justify-center gap-2 py-1 text-sm">
                   <span>本当に消しますか？</span>
-                  <button type="button" className="rounded-full bg-[var(--accent-deep)] px-5 py-2.5 font-bold text-white" onClick={onDelete}>消す</button>
+                  <button type="button" className="rounded-full bg-[var(--danger-action)] px-5 py-2.5 font-bold text-white" onClick={onDelete}>消す</button>
                   <button type="button" className="rounded-full bg-[var(--surface-soft)] px-5 py-2.5 font-bold" onClick={() => setConfirmDelete(false)}>やめる</button>
                 </div>
               ) : (

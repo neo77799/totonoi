@@ -22,7 +22,7 @@ export function RecordsStatus({ loading, failed, onRetry }: { loading: boolean; 
       {failed && (
         <div role="alert" className="mt-10 text-center">
           <p className="text-sm font-bold text-[var(--accent-deep)]">読み込みに失敗しました。</p>
-          <button type="button" className="mt-3 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-bold text-[var(--on-accent)]" onClick={onRetry}>
+          <button type="button" className="mt-3 rounded-full bg-[var(--action)] px-6 py-3 text-sm font-bold text-[var(--action-ink)]" onClick={onRetry}>
             もう一度読み込む
           </button>
         </div>

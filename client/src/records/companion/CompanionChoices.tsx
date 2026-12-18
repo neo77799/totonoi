@@ -28,7 +28,7 @@ export function CompanionChoices({ value, onChange }: {
         {COMPANION_KINDS.map((kind) => (
           <button key={kind} type="button" aria-pressed={value === kind}
             className={`min-h-11 rounded-full px-4 text-sm font-bold ${value === kind
-              ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-soft)]"}`}
+              ? "bg-[var(--selected)] text-[var(--selected-ink)]" : "bg-[var(--surface-soft)]"}`}
             onClick={() => onChange(value === kind ? null : kind)}>{COMPANION_LABELS[kind]}</button>
         ))}
       </div>

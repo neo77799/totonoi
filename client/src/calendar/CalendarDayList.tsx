@@ -45,7 +45,7 @@ export function CalendarDayList({ days, today, selected, now, onSelect }: {
             <input type="date" min="0001-01-01" max="9999-12-31" value={draftDate} onChange={(event) => setDraftDate(event.currentTarget.value)} required
               className="min-h-11 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 text-sm" />
           </label>
-          <button type="submit" className="min-h-11 rounded-full bg-[var(--accent)] px-4 text-sm font-bold text-[var(--on-accent)]">開く</button>
+          <button type="submit" className="min-h-11 rounded-full bg-[var(--action)] px-4 text-sm font-bold text-[var(--action-ink)]">開く</button>
         </form>
       )}
       {list.length > 0 ? (

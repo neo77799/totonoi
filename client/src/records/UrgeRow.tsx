@@ -23,7 +23,7 @@ export function UrgeRow({
     >
       {showDate && <span className="font-bold">{fmtDate(key)}</span>}
       <span className={showDate ? "text-sm text-[var(--dim)]" : "text-base font-bold"}>{fmtTime(urge.occurredAt)}</span>
-      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--flame-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--flame-deep)]">
+      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--flame-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--flame-ink)]">
         <FlameIcon size={13} />
         ほてほて Lv{urge.level}（{URGE_LABELS[urge.level] ?? ""}）
       </span>

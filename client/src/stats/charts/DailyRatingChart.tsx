@@ -8,7 +8,7 @@ import { axisTick, chartMargin, rankDateTick, rankTimeTicks } from "./chartStyle
 
 export const ratingMetrics = [
   { field: "amount", label: "量", color: "var(--drop)" },
-  { field: "pleasure", label: "気持ちよさ", color: "var(--accent-deep)" },
+  { field: "pleasure", label: "気持ちよさ", color: "var(--chart-pleasure)" },
 ] as const;
 
 type DailyPoint = ReturnType<typeof dailyRatingPoints>[number];
@@ -35,7 +35,7 @@ export function DailyRatingChart({ records, range }: { records: RecordItem[]; ra
             setMetric(option);
             setChosen(undefined);
           }} className={`min-h-11 rounded-xl text-sm font-bold ${metric === option
-            ? "bg-[var(--accent)] text-[var(--on-accent)]" : ""}`}>
+            ? "bg-[var(--selected)] text-[var(--selected-ink)]" : ""}`}>
             {option.label}
           </button>
         ))}
@@ -45,7 +45,7 @@ export function DailyRatingChart({ records, range }: { records: RecordItem[]; ra
           <ChartViewport>
             {(width) => (
               <ScatterChart margin={chartMargin} aria-label={`${metric.label}の日付別の推移`}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 4" vertical={false} />
                 <XAxis type="number" dataKey="time" domain={[start, range.end]} ticks={rankTimeTicks(start, range.end, width)}
                   allowDataOverflow tickFormatter={rankDateTick} tick={axisTick} minTickGap={7} />
                 <YAxis type="number" dataKey="value" domain={[0.65, 5.35]} allowDataOverflow ticks={[...ratingLevels]} width={23} tick={axisTick} />

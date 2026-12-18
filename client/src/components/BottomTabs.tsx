@@ -53,8 +53,8 @@ export function BottomTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) =
             type="button"
             aria-pressed={tab === t.id}
             onClick={() => onChange(t.id)}
-            className={`flex flex-col items-center gap-0.5 py-3 text-xs font-bold transition ${
-              tab === t.id ? "text-[var(--accent-deep)]" : "text-[var(--dim)]"
+            className={`mx-1 my-1 flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-center text-xs font-bold transition ${
+              tab === t.id ? "bg-[var(--selected)] text-[var(--selected-ink)]" : "text-[var(--dim)]"
             }`}
           >
             {t.icon}

@@ -152,7 +152,7 @@ export function OtomoOrderEditor({ items, onChange, disabled, scrollRef }: {
                       ))}
                     </select>
                   </label>
-                  <button type="button" disabled={disabled || moveItem.position === index} className="min-h-11 rounded-full bg-[var(--accent)] px-4 text-xs font-bold text-[var(--on-accent)] disabled:opacity-40"
+                  <button type="button" disabled={disabled || moveItem.position === index} className="min-h-11 rounded-full bg-[var(--action)] px-4 text-xs font-bold text-[var(--action-ink)] disabled:opacity-40"
                     onClick={() => { place(item.id, moveItem.position); setMoveItem(undefined); }}>移動</button>
                 </div>
               )}

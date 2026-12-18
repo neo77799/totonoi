@@ -62,7 +62,7 @@ export function CalendarScreen({
       <div className="mx-1 mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--surface-soft)] p-1" role="group" aria-label="カレンダーの表示形式">
         {(Object.keys(viewLabels) as CalendarView[]).map((option) => (
           <button key={option} type="button" aria-pressed={view === option} onClick={() => onView(option)}
-            className={`min-h-11 rounded-xl px-2 text-sm font-bold ${view === option ? "bg-[var(--accent)] text-[var(--on-accent)]" : ""}`}>
+            className={`min-h-11 rounded-xl px-2 text-sm font-bold ${view === option ? "bg-[var(--selected)] text-[var(--selected-ink)]" : ""}`}>
             {viewLabels[option]}
           </button>
         ))}

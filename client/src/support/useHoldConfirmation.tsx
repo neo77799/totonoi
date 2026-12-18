@@ -66,7 +66,7 @@ export function HoldConfirmation({ message, onAnswer }: {
         {message.dialogue && <div className="mt-3"><Guide mood={message.dialogue.mood}>{message.dialogue.text}</Guide></div>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus className="rounded-full bg-[var(--surface-soft)] px-4 font-bold" onClick={() => onAnswer(false)}>戻る</button>
-          <button type="button" className="rounded-full bg-[var(--accent)] px-4 font-bold text-[var(--on-accent)]" onClick={() => onAnswer(true)}>変更を確定する</button>
+          <button type="button" className="rounded-full bg-[var(--action)] px-4 font-bold text-[var(--action-ink)]" onClick={() => onAnswer(true)}>変更を確定する</button>
         </div>
       </div>
     </div>

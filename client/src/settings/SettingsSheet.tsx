@@ -11,10 +11,14 @@ import { appearanceChoices, type Appearance } from "./useAppearance";
 const titles = { top: "設定", profile: "ととまるの設定", questions: "未回答の質問", test: "検証ツール", otomo: "おともを整える" };
 type SettingsPage = keyof typeof titles;
 
-function SettingsLink({ children, onOpen, verification }: { children: ReactNode; onOpen: () => void; verification?: boolean }) {
+function SettingsLink({ children, value, onOpen, verification }: {
+  children: ReactNode; value?: string; onOpen: () => void; verification?: boolean;
+}) {
   return (
-    <button type="button" onClick={onOpen} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-bold ${verification ? "bg-[var(--test-bg)] text-[var(--test-text)]" : "bg-[var(--surface-soft)]"}`}>
-      <span className="min-w-0 break-words">{children}</span><span aria-hidden="true">›</span>
+    <button type="button" onClick={onOpen} className={`flex min-h-12 w-full items-center gap-2 px-2 py-2.5 text-left text-sm font-bold hover:bg-[var(--surface-soft)] ${verification ? "rounded-xl bg-[var(--test-bg)] text-[var(--test-text)] hover:bg-[var(--test-bg)]" : ""}`}>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+      {value && <span className="ml-auto max-w-[45%] text-right text-xs font-normal text-[var(--dim)] [overflow-wrap:anywhere]">{value}</span>}
+      <span aria-hidden="true" className={`shrink-0 text-lg leading-none ${value ? "" : "ml-auto"}`}>›</span>
     </button>
   );
 }
@@ -135,7 +139,7 @@ export function SettingsSheet({
                   {(Object.keys(appearanceChoices) as Appearance[]).map((choice) => (
                     <button key={choice} type="button" aria-pressed={appearance === choice} onClick={() => onAppearance(choice)}
                       className={`min-h-11 rounded-xl px-1 text-xs font-bold ${appearance === choice
-                        ? "bg-[var(--surface)] ring-1 ring-inset ring-[var(--accent-deep)]" : ""}`}>
+                        ? "bg-[var(--selected)] text-[var(--selected-ink)] ring-1 ring-inset ring-[var(--focus)]" : ""}`}>
                       {appearanceChoices[choice]}
                     </button>
                   ))}
@@ -151,14 +155,14 @@ export function SettingsSheet({
                   onClick={() => onHideOnOpen(!hideOnOpen)}
                 >
                   <span>開いたとき・戻ったときに画面をかくす</span>
-                  <span aria-hidden="true" className={`flex h-8 w-14 shrink-0 items-center rounded-full px-1 transition ${hideOnOpen ? "justify-end bg-[var(--mint)]" : "justify-start bg-[var(--border)]"}`}>
-                    <span className="h-6 w-6 rounded-full bg-white shadow" />
+                  <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full border px-0.5 transition ${hideOnOpen ? "justify-end border-[var(--action)] bg-[var(--action)]" : "justify-start border-[var(--control-border)] bg-[var(--field-bg)]"}`}>
+                    <span className={`size-5 rounded-full ${hideOnOpen ? "bg-[var(--action-ink)]" : "bg-[var(--control-border)]"}`} />
                   </span>
                 </button>
               </section>
-              <div className="grid gap-2">
-                <SettingsLink onOpen={() => setPage("profile")}>
-                  ととまるの設定<span className="block text-xs font-normal text-[var(--dim)]">{profile.nickname ? `呼び方 ${profile.nickname}` : "呼び方・声かけなど"}</span>
+              <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+                <SettingsLink value={profile.nickname ? `呼び方 ${profile.nickname}` : "呼び方・声かけなど"} onOpen={() => setPage("profile")}>
+                  ととまるの設定
                 </SettingsLink>
                 <SettingsLink onOpen={() => setPage("otomo")}>おともを整える</SettingsLink>
               </div>

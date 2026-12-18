@@ -47,8 +47,8 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
       } : undefined}
     >
       {latest && (
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm text-[var(--dim)]">
-          最新 <strong className="text-lg text-[var(--text)] tabular-nums">{latest.kg} kg</strong>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-[var(--dim)]">
+          最新 <strong className="text-2xl text-[var(--text)] tabular-nums">{latest.kg} <span className="text-sm">kg</span></strong>
           <time dateTime={latest.date}>{fullDate.format(latest.timestamp)}</time>
         </p>
       )}
@@ -64,7 +64,7 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
 
             return (
               <LineChart accessibilityLayer data={weightChart} margin={chartMargin}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis
                   dataKey="timestamp"
                   type="number"

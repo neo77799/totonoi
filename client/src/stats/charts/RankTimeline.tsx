@@ -44,7 +44,7 @@ export function RankTimeline<Point extends GraphPoint>({ title, icon, points, de
           <ChartViewport>
             {(width) => (
               <ScatterChart margin={chartMargin} aria-label={title}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 4" vertical={false} />
                 <XAxis type="number" dataKey="time" domain={[start, range.end]} ticks={rankTimeTicks(start, range.end, width)}
                   allowDataOverflow tickFormatter={rankDateTick} tick={axisTick} minTickGap={7} />
                 <YAxis type="number" dataKey="value" domain={[0.65, 5.35]} allowDataOverflow ticks={[...ratingLevels]} width={23} tick={axisTick} />
