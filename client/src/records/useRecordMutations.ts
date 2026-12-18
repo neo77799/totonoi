@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Reaction, ReactionDetail } from "../mascot/types";
 import { localInputValue, toOccurredAt } from "./dates";
+import { parseEstimatedMinutes } from "./estimatedMinutes";
 import type { FormState, Mode, RecordItem, UrgeItem } from "./types";
 import type { ConfirmHoldImpact } from "../support/useHoldConfirmation";
 import { pickDialogue } from "../support/dialogue";
@@ -115,6 +116,7 @@ export function useRecordMutations({
       const originalTime = f.originalOccurredAt;
       const occurredAt = originalTime && f.datetime === localInputValue(new Date(originalTime))
         ? originalTime : toOccurredAt(f.datetime);
+      const estimatedMinutes = f.estimatedMinutes === undefined ? undefined : parseEstimatedMinutes(f.estimatedMinutes);
       const approval = await confirmHold({ dataset: effectiveMode, occurredAt, id: f.id ?? undefined });
       if (approval == null) return null;
       const payload = {
@@ -127,6 +129,7 @@ export function useRecordMutations({
         partner: f.partner,
         companionKind: f.partner === "partner" ? f.companionKind ?? null : null,
         shopDetails: f.partner === "partner" && f.companionKind === "shop" ? f.shopDetails ?? null : null,
+        estimatedMinutes,
         amount: f.amount,
         pleasure: f.pleasure,
         memo: f.memo.trim() || null,

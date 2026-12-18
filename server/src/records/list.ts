@@ -21,6 +21,7 @@ async function hasOtherProdData(db: SupportDatabase) {
     db.select({ dataset: schema.supportHolds.dataset }).from(schema.supportHolds).where(eq(schema.supportHolds.dataset, "prod")),
     db.select({ dataset: schema.supportSessions.dataset }).from(schema.supportSessions).where(eq(schema.supportSessions.dataset, "prod")),
     db.select({ dataset: schema.supportPlans.dataset }).from(schema.supportPlans).where(eq(schema.supportPlans.dataset, "prod")),
+    db.select({ dataset: schema.shopBook.dataset }).from(schema.shopBook).where(eq(schema.shopBook.dataset, "prod")),
     db.select({ dataset: schema.otomoSettings.dataset }).from(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "prod")),
   ).as("prod_data");
   const [row] = await db.select({ dataset: sources.dataset }).from(sources).limit(1);

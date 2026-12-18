@@ -23,6 +23,7 @@ import { nextRestQuestion } from "./profile/model";
 import { ProfileSetup } from "./profile/ProfileForms";
 import { ProfileContext, useProfileSettings } from "./profile/useProfile";
 import { dateKey, localInputValue } from "./records/dates";
+import { ShopBookProvider } from "./shop/ShopBookProvider";
 import { ShopHistoryProvider } from "./records/companion/ShopHistoryProvider";
 import type { Mode } from "./records/types";
 import { RecordOverlays } from "./records/RecordOverlays";
@@ -30,16 +31,14 @@ import { useRecordData } from "./records/useRecordData";
 import { useRecordMutations } from "./records/useRecordMutations";
 import { useRecordSheets } from "./records/useRecordSheets";
 import { useRecordsQuery } from "./records/useRecordsQuery";
-import { PrivacyOverlay } from "./settings/PrivacyOverlay";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { useAppearance } from "./settings/useAppearance";
-import { usePrivacy } from "./settings/usePrivacy";
 import { useTestPresetReset } from "./settings/useTestPresetReset";
 import { GraphScreen } from "./stats/GraphScreen";
 import { RestEntry } from "./support/rest/RestEntry";
 import { RestSheet } from "./support/rest/RestSheet";
 import { SupportScreen } from "./support/SupportScreen";
-import type { PausedSurvey } from "./support/surveyFlow";
+import { resetSupportDrafts } from "./support/drafts";
 import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirmation";
 import { useSupport } from "./support/useSupport";
 
@@ -67,7 +66,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const profileSettings = useProfileSettings(effectiveMode);
   const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
-  const [supportEntry, setSupportEntry] = useState<"hold" | "plan">();
+  const [supportEntry, setSupportEntry] = useState<"hold" | "timer">();
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -75,26 +74,21 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const settingsButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [testPresetRevision, setTestPresetRevision] = useState(0);
-  const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
-  const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
   const support = useSupport(effectiveMode, true);
   const counseling = useCounseling(effectiveMode, tab === "graph");
   const holds = support.data?.holds ?? [];
   const activeHold = holds.find((hold) => hold.status === "active");
+  const pendingTimer = support.data?.sessions.find((session) => session.state !== "saved");
   const timeOffset = support.data?.offset ?? 0;
   const { confirm, message: holdMessage, answer, dismiss } = useHoldConfirmation();
 
   useEffect(() => {
-    if (hidden) dismiss();
-  }, [hidden, dismiss]);
-
-  useEffect(() => {
-    if (hidden || holdMessage) {
+    if (holdMessage) {
       setRest(undefined);
       setProfileOpen(false);
     }
-  }, [hidden, holdMessage]);
+  }, [holdMessage]);
 
   const today = dateKey(new Date());
   const { monthCursor, selected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
@@ -125,7 +119,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
     setSupportEntry(undefined);
     dismiss();
     clearReaction();
-    setPausedSurvey(undefined);
+    resetSupportDrafts("test");
     setRest(undefined);
     setProfileOpen(false);
     setHistoryOpen(false);
@@ -135,7 +129,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
     closeWeight();
     closeSettings();
     goToToday();
-    setTab(preset === "timer" ? "support" : preset === "history" ? "calendar" : "home");
+    setTab(preset === "timer" ? "support" : preset === "history" || preset === "heavy" ? "calendar" : "home");
     const option = TEST_PRESETS.find(({ id }) => id === preset);
     if (option) showToast(`検証シナリオ「${option.label}」に切り替えました`);
   }
@@ -151,7 +145,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   };
 
   const ready = query.data;
-  const homeVisible = tab === "home" && !!ready && !hidden;
+  const homeVisible = tab === "home" && !!ready;
   const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !profileOpen && !dayOpen &&
     !sheet && !urgeSheet && !weightSheetOpen && !historyOpen;
   const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, manual: profile.checkIn === "manual", invalidateRecords: invalidate,
@@ -159,20 +153,14 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const showProfileIntro = !profile.introduced && homeAvailable && !daily.dialogVisible;
   const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data, homeAvailable && !daily.dialogVisible);
   const recordUrgeNow = () => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false });
-  const shortcuts = {
-    record: { label: "記録を追加", open: () => openSheet("記録を追加", blankForm(localInputValue(new Date()))) },
-    weight: { label: "体重を入力", open: openWeightSheet },
-    hold: { label: "おあずけを開く", open: openHoldDetails },
-    support: { label: "ととのいサポートを開く", open: () => { setSupportEntry("plan"); setTab("support"); } },
-  };
-  const shortcut = profile.shortcut && shortcuts[profile.shortcut];
 
   return (
     <ProfileContext.Provider value={profile}>
     <OtomoProvider mode={effectiveMode}>
+    <ShopBookProvider mode={effectiveMode}>
     <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <div inert={hidden || holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
+      <div inert={holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -186,7 +174,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
 
         <div inert={settingsOpen}>
         <main className="mx-auto w-full max-w-2xl px-4 pb-32">
-          <AppHeader mode={effectiveMode} settingsButton={settingsButton} onHide={() => setHidden(true)} onSettings={() => {
+          <AppHeader mode={effectiveMode} settingsButton={settingsButton} onSettings={() => {
             resetTest.reset();
             setSettingsOpen(true);
           }} />
@@ -207,7 +195,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               message={message}
               stamping={stamp.isPending}
               profileControls={<HomeProfileControls showIntro={showProfileIntro} onStart={() => setProfileOpen(true)}
-                onDismiss={() => profileSettings.update({ introduced: true })} shortcut={shortcut}
+                onDismiss={() => profileSettings.update({ introduced: true })}
                 onCheckIn={daily.manualAvailable ? daily.openManually : undefined} />}
               dailyIntention={daily.intention && <DailyIntentionCard consultationDate={daily.day} calendarDate={daily.calendarDay}
                 intention={daily.intention} busy={daily.changing} error={daily.intentionError} onChange={daily.changeIntention} />}
@@ -221,6 +209,8 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               onStamp={() => stamp.mutate({ dataset: effectiveMode, requestKey: crypto.randomUUID() })}
               onAddUrge={recordUrgeNow}
               onAddWeight={openWeightSheet}
+              timer={pendingTimer}
+              onOpenTimer={() => { setSupportEntry("timer"); setTab("support"); }}
               editRecord={editRecord}
               editUrge={editUrge}
             />
@@ -230,8 +220,13 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
             support.data ? (
               <SupportScreen key={effectiveMode === "test" ? `test-${testPresetRevision}` : "prod"}
                 mode={effectiveMode} data={support.data} offset={support.data.offset}
-                openHold={supportEntry === "hold"} openPlanOnEntry={supportEntry === "plan"} onOpenRest={(onFinished) => setRest({ onFinished })}
-                records={!query.data || query.isError ? undefined : records} pausedSurvey={pausedSurvey} onPause={setPausedSurvey}
+                onNewShopRecord={(shopDetails) => openSheet("記録を追加", {
+                  ...blankForm(localInputValue(new Date())), partner: "partner", companionKind: "shop", shopDetails,
+                })}
+                onEditShopRecord={editRecord}
+                entry={supportEntry} onOpenRest={(onFinished) => setRest({ onFinished })}
+                onReturnHome={() => { setSupportEntry(undefined); setTab("home"); daily.enterHome(); }}
+                records={!query.data || query.isError ? undefined : records}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
               <RecordsStatus loading={support.isPending} failed={support.isError} onRetry={() => support.refetch()} />
@@ -295,8 +290,6 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
             onProfile={profileSettings.update}
             onProfileSetup={() => { closeSettings(); setProfileOpen(true); }}
             onAppearance={changeAppearance}
-            hideOnOpen={hideOnOpen}
-            onHideOnOpen={changeHideOnOpen}
             resetting={resetTest.isPending}
             testPreset={query.data?.testPreset ?? "standard"}
             testResetError={resetTest.isError ? "検証データを入れ替えられませんでした。もう一度お試しください。" : ""}
@@ -318,24 +311,24 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           todayWeight={todayWeight} previousWeight={previousWeight} holds={holds} timeOffset={timeOffset}
           sheets={sheets} mutations={mutations} />
       </div>
-      {rest && !hidden && !holdMessage && (
-        <RestSheet onClose={() => setRest(undefined)} onHide={() => setHidden(true)}
+      {rest && !holdMessage && (
+        <RestSheet onClose={() => setRest(undefined)}
           question={!rest.onFinished ? nextRestQuestion(profile, daily.day) : undefined}
           onQuestionOpen={(field) => profileSettings.update({ lastRestQuestion: { field, day: daily.day } })}
           onAnswer={(field, value) => profileSettings.update({ [field]: value })}
           onFinished={rest.onFinished && (() => { setRest(undefined); rest.onFinished?.(); })}
           onRecord={rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
       )}
-      {profileOpen && !hidden && !holdMessage && <ProfileSetup profile={profile}
+      {profileOpen && !holdMessage && <ProfileSetup profile={profile}
         onSave={(changes) => { profileSettings.update(changes); setProfileOpen(false); }}
         onClose={() => { profileSettings.update({ introduced: true }); setProfileOpen(false); }} />}
       {daily.claim && <DailyPrompt key={daily.claim.token} consultationDate={daily.claim.day} weightsByDate={weightByDate}
         visible={daily.dialogVisible} getNow={daily.getNow} busy={daily.busy} error={daily.error}
-        onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} onHide={() => setHidden(true)} />}
-      {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
-      {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
+        onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} />}
+      {holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
     </ShopHistoryProvider>
+    </ShopBookProvider>
     </OtomoProvider>
     </ProfileContext.Provider>
   );

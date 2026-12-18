@@ -11,7 +11,7 @@ import { TimelineList } from "../records/TimelineList";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 import type { Stats } from "../stats/calculateStats";
 import { RestEntry } from "../support/rest/RestEntry";
-import { formatSupportDate, remaining, type Hold } from "../support/model";
+import { formatSupportDate, remaining, type Hold, type Session } from "../support/model";
 import { useClock } from "../support/useSupport";
 
 function StampControl({ active, stamping, stampedToday, onStamp }: {
@@ -65,7 +65,8 @@ function TotomaruGreeting({ hold, now, mood, message, onNext }: {
 
 export function HomeScreen({
   today, records, urges, stats, todayWeight, previousWeight, mood, message, stamping, hold, timeOffset,
-  dailyIntention, profileControls, outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest, editRecord, editUrge,
+  dailyIntention, profileControls, outcome, onDismissOutcome, onNextMessage, onStamp, onAddUrge, onAddWeight, onOpenHold, onOpenRest,
+  timer, onOpenTimer, editRecord, editUrge,
 }: {
   today: string;
   records: RecordItem[];
@@ -88,6 +89,8 @@ export function HomeScreen({
   onAddWeight: () => void;
   onOpenHold: () => void;
   onOpenRest: () => void;
+  timer?: Session;
+  onOpenTimer: () => void;
   editRecord: (record: RecordItem) => void;
   editUrge: (urge: UrgeItem) => void;
 }) {
@@ -95,14 +98,16 @@ export function HomeScreen({
   const todayItems = timeline.filter((i) => dateKey(new Date(i.at)) === today);
   const now = useClock(timeOffset, hold != null);
   const activeHold = hold?.status === "active" && hold.deadline > now ? hold : undefined;
+  const timerBlocked = !!activeHold && !timer;
   /* 最近の記録は今日分を除いて重複させない */
   const recentItems = timeline.filter((i) => dateKey(new Date(i.at)) < today).slice(0, 5);
 
   return (
     <>
       <section className="space-y-3 pt-3">
-        <TotomaruGreeting hold={activeHold} now={now} mood={mood} message={message} onNext={onNextMessage} />
-        {outcome && <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />}
+        {outcome
+          ? <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />
+          : <TotomaruGreeting hold={activeHold} now={now} mood={mood} message={message} onNext={onNextMessage} />}
         {activeHold && (
           <section aria-label="おあずけ中" className="rounded-2xl border border-[var(--hold-line-past)] bg-[var(--hold-panel)] p-3">
             <button type="button" onClick={onOpenHold} aria-label="おあずけの詳細を開く"
@@ -117,6 +122,13 @@ export function HomeScreen({
           </section>
         )}
         <div><StampControl active={Boolean(activeHold)} stamping={stamping} stampedToday={stats.todayCount > 0} onStamp={onStamp} /></div>
+        <button type="button" onClick={onOpenTimer} disabled={timerBlocked}
+          aria-labelledby="home-timer-label"
+          aria-describedby={timerBlocked ? "home-timer-hint" : undefined}
+          className="flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold transition active:scale-[0.99] disabled:opacity-70">
+          <span id="home-timer-label">{timer?.state === "running" ? "計測に戻る" : timer?.state === "stopped" ? "計測結果を確認" : "タイマーではかる"}</span>
+          {timerBlocked && <span id="home-timer-hint" className="text-xs font-normal text-[var(--dim)]">おあずけが終わったら使えます</span>}
+        </button>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"

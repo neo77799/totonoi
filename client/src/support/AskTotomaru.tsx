@@ -1,26 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useOtomo } from "../otomo/OtomoProvider";
 import { useProfile } from "../profile/useProfile";
 import type { RecordItem } from "../records/types";
-import { Guide } from "./Guide";
 import { primaryButton, secondaryButton, type Setup } from "./model";
 import { suggestPlan, suggestionFields, suggestionPatch, type SuggestionTarget } from "./planSuggestions";
 import type { Preferences } from "./surveyFlow";
 
-export function AskTotomaru({ setup, preferences, records, target, disabled, onApply, onLeaveBlank }: {
+export function AskTotomaru({ setup, preferences, records, target, disabled, onApply }: {
   setup: Setup;
   preferences: Preferences;
   records?: readonly RecordItem[];
   target: SuggestionTarget;
   disabled?: boolean;
   onApply: (patch: Partial<Setup>) => void;
-  onLeaveBlank?: () => void;
 }) {
   const { items, loading, failed } = useOtomo();
   const { otomo } = useProfile();
   const [open, setOpen] = useState(false);
   const [showAlternative, setShowAlternative] = useState(false);
   const panelTitle = useRef<HTMLHeadingElement>(null);
+  const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const fields = suggestionFields(setup, target);
@@ -43,21 +42,20 @@ export function AskTotomaru({ setup, preferences, records, target, disabled, onA
   }
 
   if (!fields.method && !fields.otomo) return null;
-  if (!open) return (
-    <button ref={trigger} type="button" className={secondaryButton} disabled={disabled} onClick={() => setOpen(true)}>
-      ととまるに聞く
-    </button>
-  );
-
+  const label = target === "method" ? "方法のヒント" : target === "inspiration" ? "おとものヒント" : "ととまるのヒント";
   return (
-    <div className="space-y-3 rounded-2xl border border-[var(--border)] p-3">
+    <div>
+      <button ref={trigger} type="button" className="min-h-11 px-1 text-sm font-bold underline underline-offset-4"
+        disabled={disabled} aria-expanded={open} aria-controls={open ? panelId : undefined}
+        onClick={() => { if (open) close(); else setOpen(true); }}>
+        {label} <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </button>
+      {open && <div id={panelId} className="space-y-2 rounded-2xl border border-[var(--border)] p-3">
       <h3 ref={panelTitle} tabIndex={-1} className="text-sm font-bold outline-none">ととまるの提案</h3>
       <div aria-live="polite">
-        <Guide mood={suggestion ? "happy" : "normal"}>
-          <p>{suggestion?.reason ?? (suggestions?.manualMethods.length
+          <p className="text-sm text-[var(--dim)]">{suggestion?.reason ?? (suggestions?.manualMethods.length
             ? "前に選んだ方法が見つからなかったよ。選びやすいものがあれば、自分で決めてみようか。"
             : loading ? "おともを読み込んでるよ。" : failed ? "おともを読み込めなかったよ。" : "今選べるおともが見つからなかったよ。空欄のままでも大丈夫。")}</p>
-        </Guide>
         {suggestion && (
           <dl className="mt-2 space-y-1 rounded-2xl bg-[var(--surface-soft)] px-3 py-2 text-sm">
             {suggestion.method && <div className="flex flex-wrap gap-x-2"><dt>方法</dt><dd className="font-bold">{suggestion.method}</dd></div>}
@@ -86,7 +84,7 @@ export function AskTotomaru({ setup, preferences, records, target, disabled, onA
           </div>
         </div>
       )}
-      <button type="button" className={secondaryButton} onClick={() => { close(); onLeaveBlank?.(); }}>空欄のまま</button>
+      </div>}
     </div>
   );
 }

@@ -24,8 +24,8 @@ export function setupWithApplicableOtomo(setup: Setup): Setup {
   return allowsOtomo(setup.partner) ? setup : { ...setup, ...emptyOtomo };
 }
 
-export const primaryButton = "rounded-2xl bg-[var(--action)] px-5 py-2.5 text-sm font-bold text-[var(--action-ink)] transition active:scale-[0.98] disabled:opacity-50";
-export const secondaryButton = "rounded-full bg-[var(--surface-soft)] px-4 py-2.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
+export const primaryButton = "min-h-11 rounded-2xl bg-[var(--action)] px-5 py-2.5 text-sm font-bold text-[var(--action-ink)] transition active:scale-[0.98] disabled:opacity-50";
+export const secondaryButton = "min-h-11 rounded-full bg-[var(--surface-soft)] px-4 py-2.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
 export const card = "rounded-[28px] bg-[var(--surface)] p-4 shadow-sm";
 export const field = "w-full rounded-xl border border-[var(--control-border)] bg-[var(--field-bg)] px-3 py-2.5";
 

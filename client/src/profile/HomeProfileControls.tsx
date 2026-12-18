@@ -1,13 +1,12 @@
 import { secondaryButton } from "../support/model";
 
-export function HomeProfileControls({ showIntro, onStart, onDismiss, shortcut, onCheckIn }: {
+export function HomeProfileControls({ showIntro, onStart, onDismiss, onCheckIn }: {
   showIntro: boolean;
   onStart: () => void;
   onDismiss: () => void;
-  shortcut?: { label: string; open: () => void };
   onCheckIn?: () => void;
 }) {
-  if (!showIntro && !shortcut && !onCheckIn) return null;
+  if (!showIntro && !onCheckIn) return null;
   return (
     <div className="mt-3">
       {showIntro && (
@@ -19,10 +18,7 @@ export function HomeProfileControls({ showIntro, onStart, onDismiss, shortcut, o
           </div>
         </section>
       )}
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        {shortcut && <button type="button" className={secondaryButton} onClick={shortcut.open}>{shortcut.label}</button>}
-        {onCheckIn && <button type="button" className={secondaryButton} onClick={onCheckIn}>今日の相談</button>}
-      </div>
+      {onCheckIn && <button type="button" className={secondaryButton} onClick={onCheckIn}>今日の相談</button>}
     </div>
   );
 }

@@ -33,9 +33,7 @@ export function SettingsSheet({
   resetting,
   testPreset,
   testResetError,
-  hideOnOpen,
   onReset,
-  onHideOnOpen,
   onClose,
 }: {
   mode: Mode;
@@ -47,9 +45,7 @@ export function SettingsSheet({
   resetting: boolean;
   testPreset: TestPresetId;
   testResetError: string;
-  hideOnOpen: boolean;
   onReset: (preset: TestPresetId) => void;
-  onHideOnOpen: (v: boolean) => void;
   onClose: () => void;
 }) {
   const [page, setPage] = useState<SettingsPage>("top");
@@ -144,21 +140,6 @@ export function SettingsSheet({
                     </button>
                   ))}
                 </div>
-              </section>
-              <section>
-                <h3 className="mb-2 text-sm font-bold">プライバシー</h3>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={hideOnOpen}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl bg-[var(--surface-soft)] px-3 py-2.5 text-left text-sm font-bold"
-                  onClick={() => onHideOnOpen(!hideOnOpen)}
-                >
-                  <span>開いたとき・戻ったときに画面をかくす</span>
-                  <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full border px-0.5 transition ${hideOnOpen ? "justify-end border-[var(--action)] bg-[var(--action)]" : "justify-start border-[var(--control-border)] bg-[var(--field-bg)]"}`}>
-                    <span className={`size-5 rounded-full ${hideOnOpen ? "bg-[var(--action-ink)]" : "bg-[var(--control-border)]"}`} />
-                  </span>
-                </button>
               </section>
               <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
                 <SettingsLink value={profile.nickname ? `呼び方 ${profile.nickname}` : "呼び方・声かけなど"} onOpen={() => setPage("profile")}>

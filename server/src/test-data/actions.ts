@@ -35,6 +35,7 @@ export const testDataActions = {
         await tx.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
         await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
         await tx.delete(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "test"));
+        await tx.delete(schema.shopBook).where(eq(schema.shopBook.dataset, "test"));
         await restoreTestSamples(tx, preset);
       });
       ctx.invalidateQueries();

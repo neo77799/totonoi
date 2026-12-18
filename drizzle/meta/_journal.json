@@ -85,6 +85,20 @@
       "when": 1797325300000,
       "tag": "0012_daily_check_ins",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797325400000,
+      "tag": "0013_record_estimated_minutes",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797580861000,
+      "tag": "0014_shop_book",
+      "breakpoints": true
     }
   ]
 }

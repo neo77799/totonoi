@@ -1,17 +1,16 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { FutureConfirm } from "../components/FutureConfirm";
-import { RankPicker } from "../components/ranks";
-import { CompanionChoices, PartnerChoices } from "../records/companion/CompanionChoices";
 import type { CompanionKind, ShopDetails } from "../records/companion/model";
-import { ShopDetailsFields } from "../records/companion/ShopDetailsFields";
 import { localInputValue, toOccurredAt } from "../records/dates";
 import { useDialogue, type Scene } from "./dialogue";
-import { card, duration, field, primaryButton, secondaryButton, setupSummary, setupWithApplicableOtomo, type Session } from "./model";
+import type { RecordDraft } from "./drafts";
+import { card, duration, field, formatSupportDate, primaryButton, secondaryButton, setupSummary, setupWithApplicableOtomo, type Session } from "./model";
 import { Guide } from "./Guide";
+import { RecordDraftFields } from "./RecordDraftFields";
+import { SupportConfirm } from "./SupportConfirm";
 
 export type SessionCommand = "cooldownStart" | "cooldownEnd" | "stop" | "discard";
 export type SessionSave = {
-  choice: "record" | "measurement";
   occurredAt?: string;
   amount?: number | null;
   pleasure?: number | null;
@@ -21,26 +20,24 @@ export type SessionSave = {
   shopDetails?: ShopDetails | null;
 };
 
-export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, onBack }: {
+export function SessionPanel({ session, draft, now, busy, resumed, onChange, onCommand, onSave, onBack, error }: {
   session: Session;
+  draft: RecordDraft;
   now: number;
   busy: boolean;
   resumed: boolean;
+  error?: string;
+  onChange: (patch: Partial<RecordDraft>) => void;
   onCommand: (command: SessionCommand) => void;
-  onSave: (choice: SessionSave) => void;
+  onSave: (record: SessionSave) => void;
   onBack: () => void;
 }) {
   const end = session.stoppedAt ?? now;
+  const saveLabel = useId();
   const total = Math.max(0, end - session.startedAt);
   const cooldown = session.cooldownMs + (session.cooldownSince != null ? Math.max(0, now - session.cooldownSince) : 0);
   const controlledTime = localInputValue(new Date(end));
-  const [datetime, setDatetime] = useState<string | null>(null);
-  const [amount, setAmount] = useState<number | null>(null);
-  const [pleasure, setPleasure] = useState<number | null>(null);
-  const [memo, setMemo] = useState("");
-  const [partner, setPartner] = useState(session.setup.partner);
-  const [companionKind, setCompanionKind] = useState<CompanionKind | null>(session.setup.companionKind ?? null);
-  const [shopDetails, setShopDetails] = useState<ShopDetails | null>(null);
+  const { datetime, amount, pleasure, memo, partner, companionKind, shopDetails } = draft;
   const [discarding, setDiscarding] = useState(false);
   const [futureOk, setFutureOk] = useState(false);
   const running = session.state === "running";
@@ -53,23 +50,23 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
       : session.cooldownMs > 0 ? "cooldownRepeat" : "cooldownStart"
       : session.cooldownMs > 0 ? "cooldownEnd" : "timerStart";
   const dialogue = useDialogue(scene);
-  const future = datetime != null && datetime > localInputValue(new Date());
+  const future = datetime != null && datetime > localInputValue(new Date(now));
   const displayedSetup = setupWithApplicableOtomo({
     ...setupWithApplicableOtomo(session.setup), partner, companionKind,
     method: partner === session.setup.partner ? session.setup.method : null,
   });
 
   return (
-    <section className={card}>
-      <div className="mb-4 flex items-center justify-between gap-2">
+    <section className={`mx-auto max-w-lg ${card}`}>
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">{running ? "計測中" : "計測の記録"}</h2>
         <button type="button" className={secondaryButton} onClick={onBack}>戻る</button>
       </div>
-      <Guide mood={dialogue?.mood ?? (!running ? "happy" : "normal")}>
-        {resumed && <span>続きからだね。 </span>}
+      <Guide compact mood={dialogue?.mood ?? (!running ? "happy" : "normal")}>
+        {resumed && running && <span>続きからだね。 </span>}
         {dialogue?.text ?? (running
           ? cooling ? "ひと息つこう。全体のタイマーは進んでいるよ。" : "計測中だよ。ひと息つきたいときは、クールダウンを押してね。"
-          : "おつかれさま。ととのいとして残す？ 時間だけ残す？")}
+          : "おつかれさま。今回の時間を確認してね。")}
       </Guide>
       <div className="my-5 text-center">
         <p className="text-xs font-bold text-[var(--dim)]">{session.setup.planName ?? (setupSummary(displayedSetup) || "タイマー")}</p>
@@ -86,61 +83,46 @@ export function SessionPanel({ session, now, busy, resumed, onCommand, onSave, o
             setStopDuringCooldown(cooling);
             onCommand("stop");
           }}>おしまい</button>
+          <p className="col-span-2 text-sm text-[var(--dim)]">画面を離れても計測は続きます。</p>
         </div>
       ) : (
         <div className="grid gap-3">
-          <label className="text-sm font-bold">
-            日時（日本時間）
-            <input type="datetime-local" className={"mt-1 " + field}
-              value={datetime ?? controlledTime} onChange={(event) => {
-                setDatetime(event.target.value);
-                setFutureOk(false);
-              }} />
-          </label>
-          <div className="space-y-2 [&>div]:flex-wrap">
-            <RankPicker label="量" kind="drop" value={amount} onChange={setAmount} />
-            <RankPicker label="気持ちよさ" kind="heart" value={pleasure} onChange={setPleasure} />
-          </div>
-          <p className="text-sm font-bold">だれと</p>
-          <PartnerChoices value={partner} onChange={(next) => {
-            setPartner(next);
-            if (next !== "partner") setCompanionKind(null);
-          }} />
-          {partner === "partner" && <CompanionChoices value={companionKind} onChange={setCompanionKind} />}
-          {partner === "partner" && companionKind === "shop" && (
-            <ShopDetailsFields value={shopDetails} onChange={setShopDetails} />
-          )}
-          <label className="text-sm font-bold">
-            ひとこと
-            <input type="text" maxLength={200} className={"mt-1 " + field} value={memo} onChange={(event) => setMemo(event.target.value)} />
-          </label>
+          <p className="text-sm text-[var(--dim)]">記録日時 {datetime ? datetime.replace("T", " ") : formatSupportDate(end)}</p>
           {future && <FutureConfirm checked={futureOk} onChange={setFutureOk} />}
           <button type="button" className={primaryButton} disabled={busy || datetime === "" || (future && !futureOk)}
+            aria-labelledby={`${saveLabel}-record`} aria-describedby={`${saveLabel}-record-description`}
             onClick={() => onSave({
-              choice: "record",
               occurredAt: datetime && datetime !== controlledTime ? toOccurredAt(datetime) : new Date(end).toISOString(),
               amount, pleasure, memo,
               partner: partner === session.setup.partner ? undefined : partner,
               companionKind: partner === "partner" ? companionKind : null,
               shopDetails: partner === "partner" && companionKind === "shop" ? shopDetails : null,
             })}>
-            ととのいとして保存
+            <span id={`${saveLabel}-record`} className="block">ととのいとして保存</span>
+            <span id={`${saveLabel}-record-description`} className="block text-xs font-normal">計測結果に加え、カレンダーに1件記録</span>
           </button>
-          <button type="button" className={secondaryButton} disabled={busy}
-            onClick={() => onSave({ choice: "measurement" })}>
-            計測だけ残す
-          </button>
+          <details open={draft.expanded} onToggle={(event) => {
+            if (draft.expanded !== event.currentTarget.open) onChange({ expanded: event.currentTarget.open });
+          }}>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">ととのい記録の詳細を追加</summary>
+            <div className="grid gap-3 border-t border-[var(--border)] pt-3">
+              <label className="text-sm font-bold">
+                日時（日本時間）
+                <input type="datetime-local" className={"mt-1 " + field}
+                  value={datetime ?? controlledTime} onChange={(event) => {
+                    onChange({ datetime: event.target.value });
+                    setFutureOk(false);
+                  }} />
+              </label>
+              <RecordDraftFields draft={draft} onChange={onChange} />
+            </div>
+          </details>
         </div>
       )}
-      {discarding ? (
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
-          <span className="mr-auto text-sm">この計測を破棄しますか？</span>
-          <button type="button" className={secondaryButton} onClick={() => setDiscarding(false)}>戻る</button>
-          <button type="button" className={primaryButton} disabled={busy} onClick={() => onCommand("discard")}>破棄する</button>
-        </div>
-      ) : (
-        <button type="button" className="mt-2 text-sm text-[var(--dim)] underline" onClick={() => setDiscarding(true)}>この計測を破棄</button>
-      )}
+      <button type="button" className="mt-2 min-h-11 text-sm text-[var(--dim)] underline" disabled={busy}
+        onClick={() => setDiscarding(true)}>この計測を破棄</button>
+      {discarding && <SupportConfirm title="この計測を破棄しますか？" label="破棄する" busy={busy} error={error}
+        onCancel={() => setDiscarding(false)} onConfirm={() => onCommand("discard")} />}
     </section>
   );
 }

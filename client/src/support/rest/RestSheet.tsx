@@ -6,10 +6,9 @@ import { primaryButton, secondaryButton } from "../model";
 
 const REST_MS = 60_000;
 
-export function RestSheet({ onClose, onRecord, onHide, onFinished, question, onQuestionOpen, onAnswer }: {
+export function RestSheet({ onClose, onRecord, onFinished, question, onQuestionOpen, onAnswer }: {
   onClose: () => void;
   onRecord: (() => void) | undefined;
-  onHide: () => void;
   onFinished?: () => void;
   question?: RestField;
   onQuestionOpen?: (field: RestField) => void;
@@ -87,10 +86,7 @@ export function RestSheet({ onClose, onRecord, onHide, onFinished, question, onQ
       className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[28px] bg-[var(--surface)] p-0 text-[var(--text)] backdrop:bg-black/35 sm:inset-0 sm:m-auto sm:max-w-md sm:rounded-[28px]"
       onCancel={(event) => { event.preventDefault(); leave(onClose); }}>
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 id={title} ref={heading} tabIndex={-1} className="text-lg font-bold outline-none">ひと息つく</h2>
-          <button type="button" className={secondaryButton} onClick={() => leave(onHide)}>画面をかくす</button>
-        </div>
+        <h2 id={title} ref={heading} tabIndex={-1} className="mb-4 text-lg font-bold outline-none">ひと息つく</h2>
         {(!running || profile.rest !== "quiet") && <Guide mood={finished ? "happy" : "normal"}>
           <p className="break-words">
             {finished ? "少し落ち着いた？ 今の気分で、次を選んでいいよ。"

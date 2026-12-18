@@ -25,6 +25,8 @@ export function useRecordSheets(weightByDate: Map<string, number>) {
     partner: r.partner,
     companionKind: r.companionKind,
     shopDetails: r.shopDetails,
+    estimatedMinutes: r.estimatedMinutes?.toString() ?? "",
+    hasMeasurement: r.measurement != null,
     amount: r.amount,
     pleasure: r.pleasure,
     memo: r.memo ?? "",

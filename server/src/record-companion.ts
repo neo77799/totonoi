@@ -27,6 +27,7 @@ export const SHOP_CATEGORY_LABELS = {
 } satisfies Record<ShopCategory, string>;
 
 export type ShopDetails = {
+  shopId?: string | null;
   category?: ShopCategory | null;
   name?: string | null;
   area?: string | null;

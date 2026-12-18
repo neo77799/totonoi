@@ -5,10 +5,25 @@ import { currentOtomo, otomoLabel, type OtomoItem } from "../otomo/model";
 import { COMPANION_KINDS, COMPANION_LABELS } from "../records/companion/model";
 import { METHODS_PARTNER, METHODS_SELF, URGE_LABELS } from "../records/labels";
 import type { Setup } from "./model";
+import { timingLabels, type Timing } from "./drafts";
+import type { ShopDetails } from "../records/companion/model";
 
-export type Step = "mood" | "time" | "unsure" | "partner" | "companion" | "method" | "inspiration" | "energy" | "urge";
+export type Step = "mood" | "time" | "unsure" | "partner" | "companion" | "shop" | "timing" | "method" | "inspiration" | "energy" | "urge";
 export type Preferences = { pace: "slow" | "short" | "unsure" | "any" | null; minutes: number | null };
-export type PausedSurvey = { setup: Setup; preferences: Preferences; planId?: string };
+export type Turn = { step: Step; text: string; mood: Mood };
+export type SurveyOrigin = "new" | "single";
+export type PausedSurvey = {
+  id: string;
+  setup: Setup;
+  preferences: Preferences;
+  planId?: string;
+  view: "survey" | "review";
+  turn: Turn;
+  trail: Turn[];
+  origin: SurveyOrigin;
+  timing: Timing | null;
+  paused: boolean;
+};
 export const emptyPreferences: Preferences = { pace: null, minutes: null };
 
 export const paceLabels = { slow: "のんびり", short: "短めに", unsure: "まだ迷ってる", any: "おまかせ" } as const;
@@ -19,6 +34,9 @@ export type Choice = {
   id?: string;
   label: string;
   setup?: Partial<Setup>;
+  timing?: Timing;
+  shopDetails?: ShopDetails | null;
+  skip?: boolean;
   preferences?: Partial<Preferences>;
   selected?: boolean;
   suggestion?: string;
@@ -27,14 +45,14 @@ export type Choice = {
   mood?: Mood;
 };
 
-const skip = (setup: Partial<Setup>, label = "決めずに進む"): Choice => ({ label, setup });
+const skip = (setup: Partial<Setup>, label = "決めずに進む"): Choice => ({ label, setup, skip: true });
 
 export function methodsFor(partner: Setup["partner"]) {
   return partner === "self" ? METHODS_SELF.filter((method) => method !== "ゆめの中で") : partner === "partner" ? METHODS_PARTNER : [];
 }
 
 export function questionFor(step: Step, setup: Setup, preferences: Preferences, items: readonly OtomoItem[],
-  usualPace?: Profile["pace"]): { prompt: string; choices: Choice[] } {
+  usualPace?: Profile["pace"], timing?: Timing | null): { prompt: string; choices: Choice[] } {
   switch (step) {
     case "mood": {
       const choices: Choice[] = [
@@ -87,6 +105,12 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
         })),
         skip({ companionKind: null }),
       ] };
+    case "shop":
+      return { prompt: "おみせは決まってるかな？", choices: [] };
+    case "timing":
+      return { prompt: "今回は、時間も残しておく？", choices: (Object.keys(timingLabels) as Timing[]).map((value) => ({
+        label: timingLabels[value], timing: value, selected: timing === value,
+      })) };
     case "method":
       return { prompt: "どうやってととのう予定？", choices: [
         ...methodsFor(setup.partner).map((method) => ({ label: method, setup: { method }, selected: setup.method === method, reply: "うん、その予定で覚えておくね。" })),
@@ -126,10 +150,13 @@ export function questionFor(step: Step, setup: Setup, preferences: Preferences, 
 }
 
 const nextStep: Partial<Record<Step, Step>> = {
-  time: "partner", companion: "method", inspiration: "energy", energy: "urge",
+  time: "partner", inspiration: "energy", energy: "urge",
 };
 
 export function followingStep(step: Step, setup: Setup) {
+  if (step === "companion") return setup.companionKind === "shop" ? "shop" : "timing";
+  if (step === "shop") return "timing";
+  if (step === "timing") return "method";
   if (step === "method") return allowsOtomo(setup.partner) ? "inspiration" : "energy";
   return nextStep[step] ?? "review";
 }
