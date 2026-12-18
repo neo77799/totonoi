@@ -5,7 +5,7 @@ import { useShopHistory } from "../records/companion/ShopHistoryProvider";
 import { dateKey, fmtDate, fmtTime } from "../records/dates";
 import type { RecordItem } from "../records/types";
 import { blankShopProfile, orderShops, shopButton, shopInput, shopLabel, shopPrimary, shopSearchKey, shopSnapshot } from "./model";
-import { ShopEditor } from "./ShopEditor";
+import { ShopEditor, type ShopEdit } from "./ShopEditor";
 import { useShopBook } from "./ShopBookProvider";
 
 export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
@@ -18,7 +18,7 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
   const [search, setSearch] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<ShopEntry | null>(null);
+  const [editing, setEditing] = useState<ShopEdit | null>(null);
   const [notice, setNotice] = useState("");
   const visible = useMemo(() => orderShops(shops, records).filter(({ details }) => details.shopId != null), [shops, records]);
   const hidden = shops.filter(({ profile }) => profile.hidden).map((shop) => shopSnapshot(shop));
@@ -28,26 +28,30 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
 
   function back() {
     setNotice("");
-    if (editing) setEditing(null);
-    else if (selectedId) setSelectedId(null);
+    if (selectedId) setSelectedId(null);
     else onBack();
   }
 
+  function edit(next: ShopEdit) {
+    setNotice("");
+    setEditing(next);
+  }
+
   return <section className="mx-auto grid max-w-2xl gap-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-lg font-bold">{editing ? editing.revision > 0 ? "おみせを編集" : "おみせを登録" : selected ? "おみせの詳細" : "おみせ帳"}</h2>
+    {!editing && <header className="flex items-center justify-between gap-2">
+      <h2 className="text-lg font-bold">{selected ? "おみせの詳細" : "おみせ帳"}</h2>
       <button type="button" className={shopButton} onClick={back}>戻る</button>
-    </header>
+    </header>}
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {editing ? (
-      <ShopEditor key={editing.id} entry={editing} onCancel={back} onSaved={(saved) => {
+      <ShopEditor edit={editing} onCancel={() => setEditing(null)} onSaved={(saved, message) => {
         setEditing(null);
         setSelectedId(saved.id);
-        setNotice("おみせを保存したよ。");
+        setNotice(message);
       }} />
     ) : selected ? (
       <ShopBookDetail shop={selected} records={records} onNewRecord={onNewRecord} onEditRecord={onEditRecord}
-        onEdit={() => { setEditing(selected); setNotice(""); }} />
+        onEdit={edit} />
     ) : (
       <>
         <div className="flex items-end gap-2">
@@ -57,7 +61,7 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
               onChange={({ currentTarget }) => setSearch(currentTarget.value)} />
           </label>
           <button type="button" className={shopPrimary + " shrink-0"}
-            onClick={() => setEditing({ id: crypto.randomUUID(), revision: 0, profile: blankShopProfile() })}>おみせを登録</button>
+            onClick={() => edit({ kind: "new", entry: { id: crypto.randomUUID(), revision: 0, profile: blankShopProfile() } })}>おみせを登録</button>
         </div>
         {hidden.length > 0 && <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={showHidden} onChange={({ currentTarget }) => setShowHidden(currentTarget.checked)} />
@@ -86,7 +90,7 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
 function ShopBookDetail({ shop, records, onEdit, onNewRecord, onEditRecord }: {
   shop: ShopEntry;
   records: readonly RecordItem[];
-  onEdit: () => void;
+  onEdit: (edit: ShopEdit) => void;
   onNewRecord: (details: ShopDetails) => void;
   onEditRecord: (record: RecordItem) => void;
 }) {
@@ -98,20 +102,52 @@ function ShopBookDetail({ shop, records, onEdit, onNewRecord, onEditRecord }: {
   return <div className="grid gap-4">
     <div>
       <h3 className="break-words text-xl font-bold">{profile.favorite && <span aria-label="お気に入り">★ </span>}{profile.name}</h3>
-      <p className="break-words text-sm text-[var(--dim)]">{[profile.area, profile.category && SHOP_CATEGORY_LABELS[profile.category]].filter(Boolean).join(" ・ ")}</p>
+      {(profile.area || profile.category) && <p className="break-words text-sm text-[var(--dim)]">
+        {[profile.area, profile.category && SHOP_CATEGORY_LABELS[profile.category]].filter(Boolean).join(" ・ ")}
+      </p>}
       {profile.memo && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{profile.memo}</p>}
     </div>
-    <div className="flex flex-wrap gap-2">
-      {url && <a className={shopButton + " inline-flex items-center"} href={url} target="_blank" rel="noreferrer noopener">Webページを開く</a>}
-      {phone && <a className={shopButton + " inline-flex items-center"} href={"tel:" + phone}>電話をかける</a>}
-      <button type="button" className={shopButton} onClick={onEdit}>編集</button>
-      {!profile.hidden && <button type="button" className={shopPrimary}
+    <div className="grid gap-2">
+      {!profile.hidden && <button type="button" className={shopPrimary + " w-full sm:w-auto sm:justify-self-start"}
         onClick={() => onNewRecord(shopSnapshot(shop))}>このおみせで記録</button>}
+      <div className="flex flex-wrap gap-2">
+        {url && <a className={shopButton + " inline-flex items-center"} href={url} target="_blank" rel="noreferrer noopener">Webページを開く</a>}
+        {phone && <a className={shopButton + " inline-flex items-center"} href={"tel:" + phone}>電話をかける</a>}
+        <button type="button" className={shopButton} onClick={() => onEdit({ kind: "details", entry: shop })}>おみせ情報を編集</button>
+      </div>
     </div>
-    {(profile.staff.length > 0 || profile.presets.length > 0) && <section className="grid gap-1 border-t border-[var(--border)] pt-4 text-sm">
-      {profile.staff.length > 0 && <p className="break-words"><b>担当者</b>　{profile.staff.map((item) => item.name).join("・")}</p>}
-      {profile.presets.length > 0 && <p className="break-words"><b>プリセット</b>　{profile.presets.map((item) => item.name).join("・")}</p>}
-    </section>}
+    <section className="grid gap-1 border-t border-[var(--border)] pt-3">
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="font-bold">担当者</h3>
+        {profile.staff.length < 100 && <button type="button" className={shopButton} onClick={() =>
+          onEdit({ kind: "staff", entry: shop, item: { id: crypto.randomUUID(), name: "" } })}>担当者を追加</button>}
+      </header>
+      {profile.staff.length > 0 && <ul className="divide-y divide-[var(--border)]">
+        {profile.staff.map((item) => <li key={item.id}>
+          <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left text-sm"
+            aria-label={`担当者「${item.name}」を編集`} onClick={() => onEdit({ kind: "staff", entry: shop, item })}>
+            <span className="min-w-0 break-words">{item.name}</span><span aria-hidden="true">›</span>
+          </button>
+        </li>)}
+      </ul>}
+    </section>
+    <section className="grid gap-1 border-t border-[var(--border)] pt-3">
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="font-bold">プリセット</h3>
+        {profile.presets.length < 100 && <button type="button" className={shopButton} onClick={() =>
+          onEdit({ kind: "preset", entry: shop, item: {
+            id: crypto.randomUUID(), name: "", staffId: null, course: null, durationMinutes: null, priceYen: null,
+          } })}>プリセットを追加</button>}
+      </header>
+      {profile.presets.length > 0 && <ul className="divide-y divide-[var(--border)]">
+        {profile.presets.map((item) => <li key={item.id}>
+          <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left text-sm"
+            aria-label={`プリセット「${item.name}」を編集`} onClick={() => onEdit({ kind: "preset", entry: shop, item })}>
+            <span className="min-w-0 break-words">{item.name}</span><span aria-hidden="true">›</span>
+          </button>
+        </li>)}
+      </ul>}
+    </section>
     <section className="grid gap-2 border-t border-[var(--border)] pt-4">
       <h3 className="font-bold">遊んだ記録</h3>
       {history.length === 0 ? <p className="text-sm text-[var(--dim)]">紐付けた記録はまだありません。</p> :

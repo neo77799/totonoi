@@ -55,11 +55,16 @@ export const shopActions = {
       }
       const db = database(ctx);
       const values = { profile: { ...profile, url, phone }, revision: revision + 1 };
-      const [saved] = revision === 0
+      const sameShop = and(eq(shopBook.dataset, dataset), eq(shopBook.id, id));
+      let [saved] = revision === 0
         ? await db.insert(shopBook).values({ ...values, dataset, id }).onConflictDoNothing().returning()
-        : await db.update(shopBook).set(values).where(and(
-          eq(shopBook.dataset, dataset), eq(shopBook.id, id), eq(shopBook.revision, revision),
-        )).returning();
+        : await db.update(shopBook).set(values).where(and(sameShop, eq(shopBook.revision, revision))).returning();
+      // 保存後に応答が届かなかった場合、同じID・版・内容での再試行を受け付ける。
+      if (!saved) {
+        [saved] = await db.select().from(shopBook).where(and(
+          sameShop, eq(shopBook.revision, values.revision), eq(shopBook.profile, values.profile),
+        )).limit(1);
+      }
       if (!saved) throw new Error("別の画面でおみせ帳が変わりました。開き直してください。");
       ctx.invalidateQueries();
       return { id: saved.id, revision: saved.revision, profile: saved.profile };
