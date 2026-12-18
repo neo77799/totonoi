@@ -38,9 +38,15 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
   }
 
   return <section className="mx-auto grid max-w-2xl gap-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
-    {!editing && <header className="flex items-center justify-between gap-2">
+    {!editing && <header className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-lg font-bold">{selected ? "おみせの詳細" : "おみせ帳"}</h2>
-      <button type="button" className={shopButton} onClick={back}>戻る</button>
+      <div className="flex flex-wrap items-center gap-2">
+        {!selected && <button type="button" className={shopPrimary}
+          onClick={() => edit({ kind: "new", entry: { id: crypto.randomUUID(), revision: 0, profile: blankShopProfile() } })}>
+          <span aria-hidden="true">＋ </span>新規登録
+        </button>}
+        <button type="button" className={shopButton} onClick={back}>戻る</button>
+      </div>
     </header>}
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {editing ? (
@@ -54,15 +60,13 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
         onEdit={edit} />
     ) : (
       <>
-        <div className="flex items-end gap-2">
-          <label className="grid min-w-0 flex-1 gap-1 text-sm font-bold">
+        {shops.length > 0 && (
+          <label className="grid min-w-0 gap-1 text-sm font-bold">
             おみせを探す
             <input className={shopInput} value={search} autoComplete="off" placeholder="店名・エリア"
               onChange={({ currentTarget }) => setSearch(currentTarget.value)} />
           </label>
-          <button type="button" className={shopPrimary + " shrink-0"}
-            onClick={() => edit({ kind: "new", entry: { id: crypto.randomUUID(), revision: 0, profile: blankShopProfile() } })}>おみせを登録</button>
-        </div>
+        )}
         {hidden.length > 0 && <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={showHidden} onChange={({ currentTarget }) => setShowHidden(currentTarget.checked)} />
           非表示のおみせも見る
@@ -70,7 +74,10 @@ export function ShopBook({ onBack, onNewRecord, onEditRecord }: {
         {loading ? <p role="status">おみせ帳を読み込み中…</p> : failed
           ? <div className="grid gap-2"><p>おみせ帳を読み込めませんでした。</p>
             <button type="button" className={shopButton + " justify-self-start"} onClick={refresh}>再試行</button></div>
-          : list.length === 0 && <p className="text-sm text-[var(--dim)]">{search ? "一致するおみせはありません。" : "おみせはまだ登録されていません。"}</p>}
+          : list.length === 0 && <p className="text-sm text-[var(--dim)]">{
+            shops.length === 0 ? "おみせはまだ登録されていません。"
+              : search.trim() ? "一致するおみせはありません。" : "表示中のおみせはありません。"
+          }</p>}
         {list.length > 0 && <ul className="divide-y divide-[var(--border)]">
           {list.map((details) => {
             const entry = shops.find(({ id }) => id === details.shopId);
