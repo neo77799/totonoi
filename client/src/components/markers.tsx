@@ -43,34 +43,19 @@ export function ScaleIcon({ size = 26 }: { size?: number }) {
   );
 }
 
-/* クレヨンで描いたような手描きハート。回数が多いほど重なって濃くなる */
-export function CrayonHeart({ count, onAccent }: { count: number; onAccent: boolean }) {
-  const stroke = onAccent ? "#ffffff" : "#ef6f97";
-  const fillOpacity = count >= 4 ? 0.85 : count === 3 ? 0.55 : count === 2 ? 0.32 : 0.12;
+/* クレヨンで描いたような手描きハート */
+export function CrayonHeart({ size = 16 }: { size?: number }) {
+  const stroke = "#ef6f97";
   const heart =
     "M12.3 19.6 C6.4 15.9 3.8 12.7 3.9 9.4 C4 6.6 6 4.8 8.2 4.9 C9.8 5 11.3 5.9 12.1 7.4 C13 5.8 14.6 4.9 16.2 5.1 C18.5 5.3 20.2 7.2 20 9.9 C19.8 13.1 17.2 16 12.3 19.6 Z";
-  const one = (dx: number, dy: number, opacity: number, key: string) => (
-    <g key={key} transform={`translate(${dx} ${dy})`} opacity={opacity}>
-      <path d={heart} fill={stroke} fillOpacity={fillOpacity} stroke={stroke} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d={heart} fill="none" stroke={stroke} strokeWidth="1.1" strokeLinecap="round" opacity="0.45" transform="translate(0.7 0.5) rotate(1.5 12 12)" />
-      <path d={heart} fill="none" stroke={stroke} strokeWidth="0.9" strokeLinecap="round" opacity="0.3" transform="translate(-0.6 -0.4) rotate(-2 12 12)" />
-    </g>
-  );
   return (
-    <span className="relative inline-flex h-6 items-center justify-center" aria-hidden="true">
-      <svg width="27" height="24" viewBox="0 0 24 24" className="overflow-visible">
-        <g filter="url(#crayon-rough)">
-          {count >= 3 && one(-3.4, 0.6, 0.55, "l")}
-          {count >= 2 && one(3.4, 0.6, 0.7, "r")}
-          {one(0, 0, 1, "c")}
-        </g>
-      </svg>
-      {count >= 4 && (
-        <span className={`ml-0.5 text-[11px] leading-none font-bold ${onAccent ? "text-white" : "text-[var(--accent-deep)]"}`}>
-          ×{count}
-        </span>
-      )}
-    </span>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0 overflow-visible">
+      <g filter="url(#crayon-rough)">
+        <path d={heart} fill={stroke} fillOpacity="0.12" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={heart} fill="none" stroke={stroke} strokeWidth="1.1" strokeLinecap="round" opacity="0.45" transform="translate(0.7 0.5) rotate(1.5 12 12)" />
+        <path d={heart} fill="none" stroke={stroke} strokeWidth="0.9" strokeLinecap="round" opacity="0.3" transform="translate(-0.6 -0.4) rotate(-2 12 12)" />
+      </g>
+    </svg>
   );
 }
 

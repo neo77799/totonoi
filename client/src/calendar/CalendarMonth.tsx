@@ -1,5 +1,6 @@
 import { WEEKDAYS } from "../records/labels";
 import { calendarDayLabel, type CalendarDay } from "./calendarDay";
+import { CalendarRecordMark } from "./CalendarRecordMark";
 import { isHoldActive } from "./holdPeriods";
 
 export function CalendarMonth({ days, today, selected, now, onSelect }: {
@@ -41,8 +42,8 @@ export function CalendarMonth({ days, today, selected, now, onSelect }: {
                   {Number(day.date.slice(8))}
                   {day.failed && <span className="inline-grid size-2.5 shrink-0 place-items-center rounded-full border border-[var(--hold-line)] bg-[var(--surface)] text-[8px] leading-none sm:size-3.5 sm:text-[10px]">×</span>}
                 </span>
-                <span className="min-h-3.5 min-w-0 break-all sm:min-h-[17px]">
-                  {day.count > 0 && `♡${day.count > 1 ? ` ×${day.count}` : ""}`}
+                <span className="flex min-h-3.5 min-w-0 justify-center sm:min-h-[17px]">
+                  {day.count > 0 && <CalendarRecordMark count={day.count} />}
                 </span>
                 <span className={`min-h-3.5 min-w-0 break-all sm:min-h-[17px] ${isSelected ? "" : "text-[var(--mint-deep)]"}`}>{day.weight}</span>
                 <span className={`min-h-3.5 min-w-0 break-all sm:min-h-[17px] ${isSelected ? "" : "text-[var(--dim)]"}`}>
