@@ -126,7 +126,7 @@ export function HomeScreen({
           aria-labelledby="home-timer-label"
           aria-describedby={timerBlocked ? "home-timer-hint" : undefined}
           className="flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold transition active:scale-[0.99] disabled:opacity-70">
-          <span id="home-timer-label">{timer?.state === "running" ? "計測に戻る" : timer?.state === "stopped" ? "計測を保存する" : "タイマーではかる"}</span>
+          <span id="home-timer-label">{timer?.state === "running" ? "計測に戻る" : timer?.state === "stopped" ? "計測結果を確認" : "タイマーではかる"}</span>
           {timerBlocked && <span id="home-timer-hint" className="text-xs font-normal text-[var(--dim)]">おあずけが終わったら使えます</span>}
         </button>
         <div className="grid grid-cols-2 gap-2">

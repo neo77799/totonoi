@@ -492,7 +492,7 @@ export function SupportScreen({ mode, data, records, offset, entry, invalidate, 
           {active && !pending && <p role="status" className="mb-3 text-sm">おあずけが終わったら使えます。あと{holdCountdown}</p>}
           <button type="button" className={`w-full ${primaryButton}`} disabled={busy || (!!active && !pending)}
             onClick={() => pending ? openSupport() : startSession(emptySetup)}>
-            {pending?.state === "running" ? "計測に戻る" : pending ? "計測を保存する" : "計測をはじめる"}
+            {pending?.state === "running" ? "計測に戻る" : pending ? "計測結果を確認" : "計測をはじめる"}
           </button>
         </section>
       )}
