@@ -10,7 +10,7 @@ export function PrivacyOverlay({ onShow }: { onShow: () => void }) {
       <p className="mt-1 text-sm text-[var(--dim)]">ととまるが見張ってるよ。</p>
       <button
         type="button"
-        className="mt-6 rounded-full bg-[var(--accent)] px-8 py-3.5 font-bold text-[var(--on-accent)] shadow-sm transition active:scale-[0.98]"
+        className="mt-6 rounded-full bg-[var(--action)] px-8 py-3.5 font-bold text-[var(--action-ink)] shadow-sm transition active:scale-[0.98]"
         onClick={onShow}
       >
         表示する

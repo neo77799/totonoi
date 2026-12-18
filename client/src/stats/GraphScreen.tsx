@@ -39,13 +39,13 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
   const now = serverNow ?? Date.now();
   return (
     <div className="mt-4 min-w-0" aria-label="グラフ">
-      <section aria-label="グラフの表示設定" className="rounded-[28px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
+      <section aria-label="グラフの表示設定" className="border-b border-[var(--border)] px-1 pb-4">
         <h2 className="mb-3 font-bold">グラフ</h2>
         <div aria-label="振り返る内容" role="group" className="grid grid-cols-2 gap-2">
           {(Object.keys(categories) as Category[]).map((key) => (
             <button type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}
               className={`min-h-11 rounded-xl px-2 py-1 text-xs font-bold ${category === key
-                ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface-soft)]"}`}>
+                ? "bg-[var(--selected)] text-[var(--selected-ink)]" : "bg-[var(--surface-soft)]"}`}>
               {categories[key]}
             </button>
           ))}

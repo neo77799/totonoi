@@ -27,7 +27,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
         <ChartViewport>
           {(width) => (
             <BarChart accessibilityLayer data={monthChart} margin={chartMargin} barGap={3}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
               <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={0} />
               <YAxis width={monthlyAxisWidth} unit="回" allowDecimals={false} domain={[0, (max: number) => Math.max(1, max)]} tick={axisTick} axisLine={false} tickLine={false} />
               <Tooltip trigger="click" cursor={{ fill: "var(--surface-soft)" }} formatter={(value) => String(value) + "回"} itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle} />
@@ -62,7 +62,7 @@ export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["mont
           <ChartViewport>
             {(width) => (
               <BarChart accessibilityLayer data={recentGaps} margin={chartMargin}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="label" tick={axisTick} tickFormatter={shortDateTick} axisLine={false} tickLine={false} minTickGap={12} interval="preserveStartEnd" />
                 <YAxis width={38} unit="日" allowDecimals={false} domain={[0, "dataMax"]} tick={axisTick} axisLine={false} tickLine={false} />
                 <Tooltip trigger="click" cursor={{ fill: "var(--surface-soft)" }} formatter={(value) => String(value) + "日"} itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle} />

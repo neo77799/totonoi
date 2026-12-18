@@ -3,7 +3,7 @@ import type { Stats } from "./calculateStats";
 
 export function StatsSummary({ stats, monthUrges }: { stats: Stats; monthUrges: number }) {
   return (
-    <section aria-label="これまでのまとめ" className="mt-4 rounded-[28px] bg-[var(--surface)] p-4 shadow-sm">
+    <section aria-label="これまでのまとめ" className="mt-4 border-y border-[var(--border)] px-1 py-4">
       <h2 className="font-bold">これまでのまとめ</h2>
       <dl className="mt-3 grid grid-cols-3 gap-1.5 text-center text-xs tabular-nums sm:gap-2">
         {[
@@ -11,14 +11,14 @@ export function StatsSummary({ stats, monthUrges }: { stats: Stats; monthUrges: 
           ["前回から", stats.sinceLast == null ? "—" : stats.sinceLast === 0 ? "今日" : `${stats.sinceLast}日`],
           ["ほてほて・今月", `${monthUrges}回`],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-2xl bg-[var(--surface-soft)] px-1 py-2">
+          <div key={label} className="border-l border-[var(--border)] px-1 py-1 first:border-l-0">
             <dt className="text-[var(--dim)]">{label}</dt><dd className="mt-0.5 text-base font-bold">{value}</dd>
           </div>
         ))}
       </dl>
       <details className="mt-3 border-t border-[var(--border)]">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">詳しい集計</summary>
-        <h3 className="mt-3 mb-1 text-sm font-bold text-[var(--accent-deep)]">ととのい</h3>
+        <h3 className="mt-3 mb-1 text-sm font-bold text-[var(--selected-ink)]">ととのい</h3>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           {[
             ["全期間", `${stats.total} 回`],
@@ -38,7 +38,7 @@ export function StatsSummary({ stats, monthUrges }: { stats: Stats; monthUrges: 
             </div>
           ))}
         </dl>
-        <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-bold text-[var(--flame-deep)]">
+        <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-bold text-[var(--flame-ink)]">
           <FlameIcon size={16} />ほてほて <span className="text-xs font-normal text-[var(--dim)]">全期間</span>
         </h3>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

@@ -121,7 +121,7 @@ export function WeightSheet({
             {confirmDelete ? (
               <div className="flex items-center justify-center gap-2 py-1 text-sm">
                 <span>今日の体重記録を消しますか？</span>
-                <button type="button" className="rounded-full bg-[var(--accent-deep)] px-5 py-2.5 font-bold text-white" onClick={onDelete}>
+                <button type="button" className="rounded-full bg-[var(--danger-action)] px-5 py-2.5 font-bold text-white" onClick={onDelete}>
                   消す
                 </button>
                 <button type="button" className="rounded-full bg-[var(--surface-soft)] px-5 py-2.5 font-bold" onClick={() => setConfirmDelete(false)}>

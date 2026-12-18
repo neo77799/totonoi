@@ -18,7 +18,7 @@ export function ToastNotice({ toast, onClose, onDetails, onUndoRecord, onUndoUrg
         <>
           <button
             type="button"
-            className="rounded-full bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-white"
+            className="rounded-full bg-[var(--action)] px-4 py-2.5 text-sm font-bold text-[var(--action-ink)]"
             onClick={() => {
               const record = toast.record;
               onClose();

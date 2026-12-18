@@ -11,9 +11,9 @@ export function ChartCard({ title, description, children, table }: {
   const [tableOpen, setTableOpen] = useState(false);
 
   return (
-    <section aria-labelledby={titleId} className="min-w-0 rounded-[28px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
+    <section aria-labelledby={titleId} className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
       <h3 id={titleId} className="flex items-center gap-2 text-base font-bold">{title}</h3>
-      {description && <p className="mt-1 text-xs text-[var(--dim)]">{description}</p>}
+      {description && <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">{description}</p>}
       {children}
       {table && (
         <details className="mt-2 border-t border-[var(--border)]" onToggle={(event) => setTableOpen(event.currentTarget.open)}>

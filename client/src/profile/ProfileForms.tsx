@@ -24,7 +24,7 @@ function NicknameInput({ value, onChange }: { value: string; onChange: (value: s
   return (
     <div className="grid gap-1 text-sm font-bold">
       <label htmlFor={inputId}>ニックネーム</label>
-      <input id={inputId} type="text" autoComplete="off" className={`${inputStyle} focus:outline-2 focus:outline-offset-0 focus:outline-[var(--accent-deep)]`}
+      <input id={inputId} type="text" autoComplete="off" className={`${inputStyle} focus:outline-2 focus:outline-offset-0 focus:outline-[var(--focus)]`}
         value={value} onChange={(event) => onChange(event.target.value)}
         aria-invalid={tooLong} aria-describedby={messageId} />
       <span id={messageId} className="block text-xs font-normal text-[var(--dim)]">

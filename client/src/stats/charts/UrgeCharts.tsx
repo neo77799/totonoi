@@ -52,7 +52,7 @@ export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]
           <ChartViewport>
             {() => (
               <BarChart accessibilityLayer data={stats.blankVsUrge} margin={chartMargin}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={0} />
                 <YAxis width={30} domain={[0, 5]} ticks={levelTicks} tick={axisTick} axisLine={false} tickLine={false} />
                 <Tooltip
@@ -87,7 +87,7 @@ export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]
           <ChartViewport>
             {() => (
               <BarChart accessibilityLayer layout="vertical" data={stats.waitBuckets} margin={{ ...chartMargin, top: 8, right: 32 }}>
-                <CartesianGrid stroke="var(--border)" horizontal={false} />
+                <CartesianGrid stroke="var(--chart-grid)" horizontal={false} />
                 <XAxis type="number" unit="回" allowDecimals={false} domain={[0, "dataMax"]} tick={axisTick} axisLine={false} tickLine={false} />
                 <YAxis type="category" width={80} dataKey="label" tick={axisTick} axisLine={false} tickLine={false} interval={0} />
                 <Tooltip trigger="click" cursor={{ fill: "var(--surface-soft)" }} formatter={(value) => String(value) + "回"} itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle} />

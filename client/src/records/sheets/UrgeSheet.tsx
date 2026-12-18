@@ -68,7 +68,7 @@ export function UrgeSheet({
               onClick={() => onPick(level, datetime)}
             >
               <FlameIcon size={20 + level * 4} />
-              <span className="text-sm font-bold text-[var(--flame-deep)]">{level}</span>
+              <span className="text-sm font-bold text-[var(--flame-ink)]">{level}</span>
               <span className="text-[11px] font-bold text-[var(--dim)]">{URGE_LABELS[level]}</span>
             </button>
           ))}
@@ -81,7 +81,7 @@ export function UrgeSheet({
             {confirmDelete ? (
               <div className="flex items-center justify-center gap-2 text-sm">
                 <span>本当に消しますか？</span>
-                <button type="button" className="rounded-full bg-[var(--accent-deep)] px-5 py-2.5 font-bold text-white" onClick={onDelete}>
+                <button type="button" className="rounded-full bg-[var(--danger-action)] px-5 py-2.5 font-bold text-white" onClick={onDelete}>
                   消す
                 </button>
                 <button type="button" className="rounded-full bg-[var(--surface-soft)] px-5 py-2.5 font-bold" onClick={() => setConfirmDelete(false)}>

@@ -28,15 +28,26 @@
 
 :root {
   color-scheme: light;
-  --bg: #fff4f6;
+  --bg: #fff9f4;
   --surface: #ffffff;
-  --surface-soft: #ffeef2;
+  --surface-soft: #f7eff1;
   --text: #5b4356;
-  --dim: #85677a;
-  --border: #f6dce4;
+  --dim: #705d69;
+  --border: #e7dade;
+  --field-bg: #fffcfa;
+  --control-border: #9e7f8d;
+  --action: #a83c62;
+  --danger-action: #963450;
+  --action-ink: #ffffff;
+  --selected: #f2dce4;
+  --selected-ink: #74314c;
+  --focus: #9b3157;
+  --chart-grid: #e7dde0;
+  --paper-shadow: 0 2px 0 rgb(91 67 86 / 10%), 0 5px 12px rgb(91 67 86 / 6%);
+  --paper-corners: 1.375rem 1rem 1.5rem 1.125rem / 1.125rem 1.5rem 1rem 1.375rem;
   --accent: #f27d9d;
-  --accent-deep: #e05a83;
-  --on-accent: #ffffff;
+  --accent-deep: #a23657;
+  --chart-pleasure: #e05a83;
   --mint: #4fbfa0;
   --mint-deep: #267a64;
   --on-mint: #ffffff;
@@ -46,10 +57,11 @@
   --flame: #f08a3c;
   --flame-deep: #d96f1e;
   --flame-soft: #fdeeda;
+  --flame-ink: #98460c;
   --test-bg: #fdf0d5;
   --test-ring: #e8b64c;
   --test-text: #8a6508;
-  --on-test: #ffffff;
+  --on-test: #3a2a00;
   --chart-soft: #f6c9d6;
   --chart-flame-soft: #f8cf9f;
   --radius: 20px;
@@ -57,7 +69,7 @@
   --space-surface-alt: var(--surface-soft);
   --space-muted: var(--dim);
   --space-border: var(--border);
-  --space-accent: var(--accent);
+  --space-accent: var(--action);
 }
 
 :root[data-totonoi-theme="dark"] {
@@ -68,9 +80,18 @@
   --text: #f6e8f0;
   --dim: #dec3d4;
   --border: #553f5c;
+  --field-bg: #332439;
+  --control-border: #987d9d;
+  --action: #f58cae;
+  --action-ink: #3a1e2c;
+  --selected: #58364d;
+  --selected-ink: #fbc5d6;
+  --focus: #f5a4c2;
+  --chart-grid: #58475d;
+  --paper-shadow: 0 2px 0 rgb(18 11 21 / 42%), 0 5px 12px rgb(18 11 21 / 18%);
   --accent: #f58cae;
   --accent-deep: #f27d9d;
-  --on-accent: #3a1e2c;
+  --chart-pleasure: #f27d9d;
   --mint: #7fd1b9;
   --mint-deep: #7fd1b9;
   --on-mint: #17352c;
@@ -80,6 +101,7 @@
   --flame: #f6a55c;
   --flame-deep: #f08a3c;
   --flame-soft: #4a3421;
+  --flame-ink: #ffb67c;
   --test-bg: #4a3a1c;
   --test-ring: #d9a83e;
   --test-text: #f2d492;
@@ -94,6 +116,17 @@
   }
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
     min-height: 2.75rem;
+  }
+  :where(button, [role="button"], a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .paper-panel {
+    border-radius: var(--paper-corners);
+    box-shadow: var(--paper-shadow);
   }
 }
 
@@ -114,4 +147,6 @@
 .sheet-up { animation: sheet-up 0.25s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .totomaru-bob, .pop-in, .sheet-up { animation: none; }
+  button { transition: none; }
+  button:active { scale: 1; }
 }

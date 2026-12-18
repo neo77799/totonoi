@@ -33,10 +33,10 @@ export function CalendarMonth({ days, today, selected, now, onSelect }: {
             <button key={day.date} type="button"
               aria-label={calendarDayLabel(day, isToday, now)} aria-current={isToday ? "date" : undefined}
               aria-pressed={isSelected} onClick={() => onSelect(day.date)}
-              className={`relative flex min-h-[4.75rem] min-w-0 flex-col items-center justify-center rounded-xl pb-2 pt-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-deep)] sm:min-h-24 ${
-                isSelected ? "bg-[color-mix(in_srgb,var(--accent)_30%,var(--surface))]"
+              className={`relative flex min-h-[4.75rem] min-w-0 flex-col items-center justify-center rounded-xl pb-2 pt-1 focus-visible:outline-offset-1 sm:min-h-24 ${
+                isSelected ? "bg-[var(--selected)] text-[var(--selected-ink)]"
                   : day.count > 0 ? "bg-[var(--surface-soft)]" : ""
-              } ${isToday ? "ring-2 ring-[var(--accent-deep)] ring-inset" : ""}`}>
+              } ${isToday ? "ring-2 ring-[var(--focus)] ring-inset" : ""}`}>
               <span aria-hidden="true" className="grid w-full min-w-0 text-center text-[11px] font-bold leading-[14px] tracking-tight tabular-nums sm:text-sm sm:leading-[17px]">
                 <span className={`flex items-center justify-center gap-0.5 text-sm leading-5 tracking-normal sm:text-base ${day.date > today && !isSelected ? "text-[var(--dim)]" : ""}`}>
                   {Number(day.date.slice(8))}

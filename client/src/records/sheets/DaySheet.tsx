@@ -93,14 +93,14 @@ export function DaySheet({
           <button
             type="button"
             disabled={saving || !form.datetime || (isFuture && !futureOk)}
-            className="w-full rounded-full bg-[var(--accent)] py-4 text-base font-bold text-[var(--on-accent)] shadow-sm transition active:scale-[0.98] disabled:opacity-50"
+            className="w-full rounded-full bg-[var(--action)] py-4 text-base font-bold text-[var(--action-ink)] shadow-sm transition active:scale-[0.98] disabled:opacity-50"
             onClick={() => onSave(form)}
           >
             {saving ? "保存中…" : hasRecords ? "追加する" : "この日に記録する"}
           </button>
           <button
             type="button"
-            className="mt-2 mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--flame-soft)] py-3.5 text-sm font-bold text-[var(--flame-deep)] transition active:scale-[0.98]"
+            className="mt-2 mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--flame-soft)] py-3.5 text-sm font-bold text-[var(--flame-ink)] transition active:scale-[0.98]"
             onClick={onAddUrge}
           >
             <FlameIcon size={18} />
