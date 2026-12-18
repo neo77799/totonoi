@@ -2,15 +2,12 @@ import type { Mode } from "../records/types";
 
 export function AppHeader({ mode, onHide, onSettings }: { mode: Mode; onHide: () => void; onSettings: () => void }) {
   return (
-    <div className="flex items-center gap-2 pt-3">
-      <span
-        role="status"
-        className={`flex-1 rounded-full px-4 py-2.5 text-center text-sm font-bold ${
-          mode === "test" ? "bg-[var(--test-bg)] text-[var(--test-text)] ring-2 ring-[var(--test-ring)]" : "bg-[var(--surface-soft)] text-[var(--accent-deep)]"
-        }`}
-      >
-        {mode === "test" ? "検証データ表示中（記録はサンプル側へ）" : "本番データ表示中"}
-      </span>
+    <div className="flex items-center justify-end gap-2 pt-3">
+      {mode === "test" && (
+        <span role="status" className="min-w-0 flex-1 rounded-full bg-[var(--test-bg)] px-4 py-2.5 text-center text-sm font-bold text-[var(--test-text)] ring-2 ring-[var(--test-ring)]">
+          検証データ表示中（記録はサンプル側へ）
+        </span>
+      )}
       <button
         type="button"
         aria-label="画面をかくす"

@@ -43,7 +43,7 @@ export function useRecordMutations({
       closeDay();
       if (args.id != null) showToast("ほてほて記録を更新しました");
       else {
-        showToast(`ほてほて Lv${urge.level} を${args.dataset === "test" ? "検証データに" : "本番データに"}記録しました`, undefined, urge, args.dataset);
+        showToast(`ほてほて Lv${urge.level} を${args.dataset === "test" ? "検証データに" : ""}記録しました`, undefined, urge, args.dataset);
         showReaction("shy", { level: urge.level });
       }
     },
@@ -84,8 +84,8 @@ export function useRecordMutations({
     retry: 1,
     onSuccess: ({ record, endedHold }, { dataset }) => {
       if (dataset !== visibleMode.current) return;
-      const location = dataset === "test" ? "検証データに記録しました" : "本番データに記録しました";
-      showToast(endedHold ? location + "。おあずけは失敗として残しました。" : location, record, undefined, dataset);
+      const message = dataset === "test" ? "検証データに記録しました" : "記録しました";
+      showToast(endedHold ? message + "。おあずけは失敗として残しました。" : message, record, undefined, dataset);
       if (endedHold) clearReaction();
       else showReaction("happy");
     },
@@ -140,7 +140,7 @@ export function useRecordMutations({
       if (!data) return;
       closeRecord();
       closeDay();
-      showToast(effectiveMode === "test" ? "検証データに保存しました" : "本番データに保存しました");
+      showToast(effectiveMode === "test" ? "検証データに保存しました" : "保存しました");
       if (f.id == null) showReaction("happy");
     },
     onError: (error) => setSheetError(error.message || "保存に失敗しました。入力を確認してもう一度どうぞ。"),
@@ -178,7 +178,7 @@ export function useRecordMutations({
     mutationFn: (kg: number) => api.setWeight({ dataset: effectiveMode, date: today, kg }),
     onSuccess: (_data, kg) => {
       closeWeight();
-      showToast(`体重 ${kg}kg を${effectiveMode === "test" ? "検証データに" : "本番データに"}記録しました`);
+      showToast(`体重 ${kg}kg を${effectiveMode === "test" ? "検証データに" : ""}記録しました`);
       showReaction("weight", { kg });
     },
     onError: () => setWeightError("保存に失敗しました。20〜300kgの範囲で入力してください。"),

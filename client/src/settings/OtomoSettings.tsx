@@ -243,7 +243,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
         <header className="z-10 shrink-0 border-b border-[var(--border)] px-4 py-3">
           <button type="button" className={secondaryButton} disabled={busy} onClick={requestBack}>‹ 設定に戻る</button>
           <h2 id={titleId} ref={heading} tabIndex={-1} className="mt-2 text-lg font-bold outline-none">おともを整える</h2>
-          <p className="text-sm text-[var(--dim)]">{mode === "test" ? "検証データ" : "本番データ"}</p>
+          {mode === "test" && <p className="text-sm text-[var(--dim)]">検証データ</p>}
           {confirmLeave && (
             <div className="mt-2 rounded-2xl border border-[var(--border)] p-2.5" role="group" aria-label="未保存の変更">
               <p className="mb-1 text-sm font-bold">未保存の変更を破棄して、設定に戻りますか？</p>
