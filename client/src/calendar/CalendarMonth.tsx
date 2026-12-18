@@ -1,6 +1,6 @@
 import { WEEKDAYS } from "../records/labels";
 import { calendarDayLabel, type CalendarDay } from "./calendarDay";
-import { CalendarRecordMark } from "./CalendarRecordMark";
+import { CalendarRecordMark, CalendarUrgeMark } from "./CalendarMarks";
 import { isHoldActive } from "./holdPeriods";
 
 export function CalendarMonth({ days, today, selected, now, onSelect }: {
@@ -46,8 +46,8 @@ export function CalendarMonth({ days, today, selected, now, onSelect }: {
                   {day.count > 0 && <CalendarRecordMark count={day.count} />}
                 </span>
                 <span className={`min-h-3.5 min-w-0 break-all sm:min-h-[17px] ${isSelected ? "" : "text-[var(--mint-deep)]"}`}>{day.weight}</span>
-                <span className={`min-h-3.5 min-w-0 break-all sm:min-h-[17px] ${isSelected ? "" : "text-[var(--dim)]"}`}>
-                  {day.urgeAverage != null && `Lv${day.urgeAverage}`}
+                <span className="flex min-h-3.5 min-w-0 justify-center sm:min-h-[17px]">
+                  {day.urgeAverage !== undefined && <CalendarUrgeMark average={day.urgeAverage} />}
                 </span>
               </span>
               {hold && <span aria-hidden="true" className={`pointer-events-none absolute bottom-0 h-[3px] ${

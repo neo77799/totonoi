@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { CrayonHeart } from "../components/markers";
+import { CrayonHeart, FlameIcon } from "../components/markers";
 import type { RecordItem, UrgeItem } from "../records/types";
 import type { Hold } from "../support/model";
 import { useClock } from "../support/useSupport";
@@ -72,7 +72,7 @@ export function CalendarScreen({
           <ul aria-label="マークの意味" className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--dim)]">
             <li className="flex items-center gap-1"><CrayonHeart size={14} />ととのい</li>
             <li>体重（kg）</li>
-            <li>Lv はほてほての日平均</li>
+            <li className="flex items-center gap-1"><FlameIcon size={14} />ほてほての日平均</li>
             {days.some((day) => day?.holds.length) && (
               <li className="flex items-center gap-1"><span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-[var(--hold-line)]" />おあずけ期間</li>
             )}

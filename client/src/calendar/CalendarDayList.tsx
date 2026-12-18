@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { fmtDate } from "../records/dates";
 import { calendarDayLabel, type CalendarDay } from "./calendarDay";
-import { CalendarRecordMark } from "./CalendarRecordMark";
+import { CalendarRecordMark, CalendarUrgeMark } from "./CalendarMarks";
 import { calendarHoldLabel, holdFailureLabel } from "./holdPeriods";
 
 export function CalendarDayList({ days, today, selected, now, onSelect }: {
@@ -63,7 +63,7 @@ export function CalendarDayList({ days, today, selected, now, onSelect }: {
                     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm tabular-nums">
                       {day.count > 0 && <CalendarRecordMark count={day.count} />}
                       {day.weight !== undefined && <span className="break-all">{day.weight} kg</span>}
-                      {day.urgeAverage !== undefined && <span className="text-[var(--dim)]">ほてほて平均 Lv{day.urgeAverage}</span>}
+                      {day.urgeAverage !== undefined && <CalendarUrgeMark average={day.urgeAverage} />}
                     </span>
                     {holdLabel && <span className="block text-xs text-[var(--dim)]">{holdLabel}</span>}
                   </span>
