@@ -13,7 +13,6 @@ import { ShopBook } from "../shop/ShopBook";
 import { checkIn, visitHistory } from "./checkIn";
 import { entranceDialogue, otomoDialogue, pickDialogue, praiseDialogue, reviewScene, type Dialogue } from "./dialogue";
 import { recordDraft, useSupportDrafts, type RecordDraft, type Timing, type UntimedDraft } from "./drafts";
-import { Guide } from "./Guide";
 import { HoldPanel } from "./HoldPanel";
 import {
   card, emptySetup, primaryButton, remaining, secondaryButton, setupSummary, setupWithApplicableOtomo,
@@ -289,12 +288,10 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
     if (!pending) return;
     let completed = false;
     void run(async () => {
-      const approval = save.choice === "record"
-        ? await confirm({
-          dataset: mode,
-          occurredAt: save.occurredAt ?? new Date(pending.stoppedAt ?? now).toISOString(),
-        })
-        : {};
+      const approval = await confirm({
+        dataset: mode,
+        occurredAt: save.occurredAt ?? new Date(pending.stoppedAt ?? now).toISOString(),
+      });
       if (approval == null) return;
       await api.saveSupportSession({ ...save, dataset: mode, id: pending.id, holdToken: approval.token });
       completed = true;
@@ -302,17 +299,12 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
       if (!completed) return;
       clearStoppedDraft(pending.id);
       move("home");
-      if (save.choice === "record") {
-        const savedLine = pickDialogue("recordSaved");
-        const praise = praiseDialogue(save.amount, save.pleasure);
-        setNotice({
-          mood: praise?.mood ?? savedLine?.mood ?? "happy",
-          text: [savedLine?.text, praise?.text].filter(Boolean).join(" "),
-        });
-      } else {
-        setNotice(pickDialogue(pending.cooldownMs > 0 ? "measurementWithCooldown" : "measurementSaved")
-          ?? { text: "計測の時間を残したよ。", mood: "happy" });
-      }
+      const savedLine = pickDialogue("recordSaved");
+      const praise = praiseDialogue(save.amount, save.pleasure);
+      setNotice({
+        mood: praise?.mood ?? savedLine?.mood ?? "happy",
+        text: [savedLine?.text, praise?.text].filter(Boolean).join(" "),
+      });
     });
   }
 
@@ -434,9 +426,8 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
 
       {view === "home" && (
         <>
-          {notice?.text && <Guide mood={notice.mood}>{notice.text}</Guide>}
           <div className="flex flex-wrap gap-2 empty:hidden">{resumeButtons}</div>
-          <SupportEntrance greeting={entrance} onHold={() => move("hold")} onSupport={() => move("plans")} onCounseling={() => move("counseling")}
+          <SupportEntrance greeting={entrance} notice={notice} onHold={() => move("hold")} onSupport={() => move("plans")} onCounseling={() => move("counseling")}
             onShops={() => move("shops")}
             holdStatus={active ? `進行中 · あと${remaining(active.deadline - now)}` : "休む期間を決める"}
             supportStatus="すぐ始める・プランを選ぶ" />

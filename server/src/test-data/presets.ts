@@ -7,7 +7,7 @@ const descriptions = {
   daily: { label: "毎日のチェックイン", description: "今日の体重が記録済みの状態で、入力・スキップ・上書き確認を試す。" },
   hold: { label: "おあずけ中", description: "長めのおあずけ中の声かけ、カレンダーの線、失敗と取り消しを試す。" },
   "hold-soon": { label: "おあずけ終了間近", description: "約2分で期間が終わる。終了時の演出や、その後のサポートを試す。" },
-  timer: { label: "タイマー停止直後", description: "クールダウンを含む計測を、ととのい記録付きか計測だけで保存する。" },
+  timer: { label: "タイマー停止直後", description: "クールダウンを含む計測を、ととのい記録として保存するか破棄する。" },
   history: { label: "履歴とグラフたっぷり", description: "数か月分の記録とおみせ・相談・おあずけ・計測の履歴で、検索や集計を試す。" },
 } satisfies Record<TestPresetId, { label: string; description: string }>;
 

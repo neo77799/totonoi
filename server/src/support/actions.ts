@@ -185,9 +185,9 @@ export const supportActions = {
   }),
 
   saveSupportSession: defineAction({
-    description: "計測だけを保存、または計測とカレンダーの記録を一緒に保存します。",
+    description: "計測をカレンダーのととのい記録と一緒に保存します。",
     request: sessionId.extend({
-      choice: z.enum(["record", "measurement"]),
+      choice: z.literal("record").optional(),
       occurredAt: z.string().optional(),
       partner: planSetup.shape.partner.optional(),
       companionKind: companionKindField,
@@ -206,7 +206,7 @@ export const supportActions = {
         if (session?.state === "saved") return;
         if (!session || session.state !== "stopped" || session.stoppedAt == null) throw new Error("計測を止めてから保存してください。");
         const setup = allowsOtomo(session.setup.partner) ? session.setup : { ...session.setup, ...emptyOtomo };
-        const result = args.choice === "record" ? await writeRecord(tx, {
+        const result = await writeRecord(tx, {
           dataset: args.dataset,
           occurredAt: args.occurredAt ?? new Date(session.stoppedAt).toISOString(),
           partner: args.partner === undefined ? setup.partner : args.partner,
@@ -220,8 +220,8 @@ export const supportActions = {
           pleasure: args.pleasure,
           memo: args.memo,
           holdToken: args.holdToken,
-        }, Date.now()) : null;
-        await tx.update(supportSessions).set({ state: "saved", recordId: result?.record.id ?? null, setup }).where(where);
+        }, Date.now());
+        await tx.update(supportSessions).set({ state: "saved", recordId: result.record.id, setup }).where(where);
       });
       ctx.invalidateQueries();
       return { ok: true };

@@ -101,8 +101,9 @@ export function HomeScreen({
   return (
     <>
       <section className="space-y-3 pt-3">
-        <TotomaruGreeting hold={activeHold} now={now} mood={mood} message={message} onNext={onNextMessage} />
-        {outcome && <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />}
+        {outcome
+          ? <HoldOutcomeCard key={`${outcome.mode}:${outcome.id}:${outcome.result}`} outcome={outcome} onDismiss={onDismissOutcome} />
+          : <TotomaruGreeting hold={activeHold} now={now} mood={mood} message={message} onNext={onNextMessage} />}
         {activeHold && (
           <section aria-label="おあずけ中" className="rounded-2xl border border-[var(--hold-line-past)] bg-[var(--hold-panel)] p-3">
             <button type="button" onClick={onOpenHold} aria-label="おあずけの詳細を開く"

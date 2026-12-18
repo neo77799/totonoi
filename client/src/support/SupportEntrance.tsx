@@ -1,10 +1,11 @@
 import { Guide } from "./Guide";
 import type { Dialogue } from "./dialogue";
 
-export function SupportEntrance({ holdStatus, supportStatus, greeting, onHold, onSupport, onCounseling, onShops }: {
+export function SupportEntrance({ holdStatus, supportStatus, greeting, notice, onHold, onSupport, onCounseling, onShops }: {
   holdStatus: string;
   supportStatus: string;
   greeting?: Dialogue;
+  notice?: Dialogue;
   onHold: () => void;
   onSupport: () => void;
   onCounseling: () => void;
@@ -13,9 +14,13 @@ export function SupportEntrance({ holdStatus, supportStatus, greeting, onHold, o
   return (
     <section aria-labelledby="support-entrance-title">
       <h1 id="support-entrance-title" className="mb-4 text-xl font-bold">おたのしみ</h1>
-      <Guide mood={greeting?.mood ?? "happy"}>
-        <p className="font-bold">今日はどうする？</p>
-        {greeting && <p>{greeting.text.replaceAll("今日はどうする？", "").trim()}</p>}
+      <Guide mood={(notice?.text ? notice : greeting)?.mood ?? "happy"}>
+        {notice?.text ? <p>{notice.text}</p> : (
+          <>
+            <p className="font-bold">今日はどうする？</p>
+            {greeting && <p>{greeting.text.replaceAll("今日はどうする？", "").trim()}</p>}
+          </>
+        )}
       </Guide>
       <div className="support-entrance-grid mt-4 grid gap-3">
         <button type="button" className="support-entry support-entry--hold" onClick={onHold}>

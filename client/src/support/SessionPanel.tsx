@@ -11,7 +11,6 @@ import { SupportConfirm } from "./SupportConfirm";
 
 export type SessionCommand = "cooldownStart" | "cooldownEnd" | "stop" | "discard";
 export type SessionSave = {
-  choice: "record" | "measurement";
   occurredAt?: string;
   amount?: number | null;
   pleasure?: number | null;
@@ -30,7 +29,7 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
   error?: string;
   onChange: (patch: Partial<RecordDraft>) => void;
   onCommand: (command: SessionCommand) => void;
-  onSave: (choice: SessionSave) => void;
+  onSave: (record: SessionSave) => void;
   onBack: () => void;
 }) {
   const end = session.stoppedAt ?? now;
@@ -64,10 +63,10 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
         <button type="button" className={secondaryButton} onClick={onBack}>戻る</button>
       </div>
       <Guide compact mood={dialogue?.mood ?? (!running ? "happy" : "normal")}>
-        {resumed && <span>続きからだね。 </span>}
+        {resumed && running && <span>続きからだね。 </span>}
         {dialogue?.text ?? (running
           ? cooling ? "ひと息つこう。全体のタイマーは進んでいるよ。" : "計測中だよ。ひと息つきたいときは、クールダウンを押してね。"
-          : "おつかれさま。ととのいとして残す？ 時間だけ残す？")}
+          : "おつかれさま。今回の時間を確認してね。")}
       </Guide>
       <div className="my-5 text-center">
         <p className="text-xs font-bold text-[var(--dim)]">{session.setup.planName ?? (setupSummary(displayedSetup) || "タイマー")}</p>
@@ -93,7 +92,6 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
           <button type="button" className={primaryButton} disabled={busy || datetime === "" || (future && !futureOk)}
             aria-labelledby={`${saveLabel}-record`} aria-describedby={`${saveLabel}-record-description`}
             onClick={() => onSave({
-              choice: "record",
               occurredAt: datetime && datetime !== controlledTime ? toOccurredAt(datetime) : new Date(end).toISOString(),
               amount, pleasure, memo,
               partner: partner === session.setup.partner ? undefined : partner,
@@ -102,12 +100,6 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
             })}>
             <span id={`${saveLabel}-record`} className="block">ととのいとして保存</span>
             <span id={`${saveLabel}-record-description`} className="block text-xs font-normal">計測結果に加え、カレンダーに1件記録</span>
-          </button>
-          <button type="button" className={secondaryButton} disabled={busy}
-            aria-labelledby={`${saveLabel}-timer`} aria-describedby={`${saveLabel}-timer-description`}
-            onClick={() => onSave({ choice: "measurement" })}>
-            <span id={`${saveLabel}-timer`} className="block">タイマーの結果だけ保存</span>
-            <span id={`${saveLabel}-timer-description`} className="block text-xs font-normal">計測の履歴に保存。ととのい回数はそのまま</span>
           </button>
           <details open={draft.expanded} onToggle={(event) => {
             if (draft.expanded !== event.currentTarget.open) onChange({ expanded: event.currentTarget.open });

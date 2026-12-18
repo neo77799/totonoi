@@ -81,6 +81,28 @@ def validated_line(mood, text):
     return [MOODS[mood], text]
 
 
+def current_timer_line(scene, text):
+    if scene not in {"timerStop", "timerResumeStopped", "cooldownStop"}:
+        return text
+    replacements = {
+        "ととのいとして残す？ 時間だけ残す？": "残すなら、ととのいの記録に時間も添えられるよ。",
+        "時間だけ記録することもできるよ。": "ととのいの記録にこの時間を残せるよ。",
+        "時間だけ残したいなら、そっちを選べるよ。": "休憩の内訳も、ととのいの記録に残せるよ。",
+        "ととのいとして残すか、計測だけ残すか選べるよ。": "ととのいとして保存するか、ここで決められるよ。",
+        "カレンダーに出すかは、ここで決められるよ。": "ととのいとして保存すると、カレンダーにも記録できるよ。",
+        "慌てず、保存したい方を選んでね。": "慌てず、保存するか決めてね。",
+        "記録の仕方を選ぶところまで戻ったよ。": "保存前の記録に戻ったよ。",
+        "まだ選んでいない保存方法があるよ。": "まだ保存していない計測があるよ。",
+        "どっちの方法で保存する？": "保存するか決められるよ。",
+        "残したい方を選んでね。": "残すなら、ととのいとして保存してね。",
+        "どう残すか、ここでゆっくり決めてね。": "保存するか、ゆっくり決めてね。",
+        "残し方はここで選べるよ。": "残すなら、ととのいとして保存してね。",
+    }
+    for previous, updated in replacements.items():
+        text = text.replace(previous, updated)
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workbook", type=Path)
@@ -98,7 +120,7 @@ def main():
             raise ValueError(f"Unexpected dialogue ID: {row['B']}")
         if index in SCENES:
             scene = SCENES[index]
-        main_lines.setdefault(scene, []).append(validated_line(row["H"], row["I"]))
+        main_lines.setdefault(scene, []).append(validated_line(row["H"], current_timer_line(scene, row["I"])))
 
     for index, row in enumerate(praise, 1):
         if row["B"] != f"TR-{index:03}":
