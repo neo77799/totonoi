@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
+import { useQuery } from "@tanstack/react-query";
 import { TEST_PRESETS, type TestPresetId } from "../../server/src/test-data/presets";
+import { api } from "./api";
 import { CalendarScreen } from "./calendar/CalendarScreen";
 import { useCalendar } from "./calendar/useCalendar";
 import { AppHeader } from "./components/AppHeader";
@@ -27,7 +29,7 @@ import { RecordOverlays } from "./records/RecordOverlays";
 import { useRecordData } from "./records/useRecordData";
 import { useRecordMutations } from "./records/useRecordMutations";
 import { useRecordSheets } from "./records/useRecordSheets";
-import { persistMode, useRecordsQuery } from "./records/useRecordsQuery";
+import { useRecordsQuery } from "./records/useRecordsQuery";
 import { PrivacyOverlay } from "./settings/PrivacyOverlay";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { useAppearance } from "./settings/useAppearance";
@@ -42,8 +44,26 @@ import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirma
 import { useSupport } from "./support/useSupport";
 
 export function App() {
+  const capabilities = useQuery({
+    queryKey: ["appCapabilities"],
+    queryFn: () => api.getAppCapabilities({}),
+    staleTime: Infinity,
+  });
+  if (!capabilities.data) {
+    return (
+      <main className="mx-auto min-h-screen w-full max-w-2xl bg-[var(--bg)] px-4 text-[var(--text)]">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <RecordsStatus loading={capabilities.isPending} failed={capabilities.isError} onRetry={() => void capabilities.refetch()} />
+      </main>
+    );
+  }
+  const { dataset } = capabilities.data;
+  return <SpaceApp key={dataset} effectiveMode={dataset} />;
+}
+
+function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const { appearance, changeAppearance } = useAppearance();
-  const { mode, effectiveMode, query, invalidate, setMode } = useRecordsQuery();
+  const { query, invalidate } = useRecordsQuery(effectiveMode);
   const profileSettings = useProfileSettings(effectiveMode);
   const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
@@ -57,8 +77,8 @@ export function App() {
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
   const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
-  const support = useSupport(effectiveMode, mode !== null);
-  const counseling = useCounseling(effectiveMode, tab === "graph" && mode !== null);
+  const support = useSupport(effectiveMode, true);
+  const counseling = useCounseling(effectiveMode, tab === "graph");
   const holds = support.data?.holds ?? [];
   const activeHold = holds.find((hold) => hold.status === "active");
   const timeOffset = support.data?.offset ?? 0;
@@ -76,7 +96,7 @@ export function App() {
   }, [hidden, holdMessage]);
 
   const today = dateKey(new Date());
-  const { monthCursor, selected, setSelected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
+  const { monthCursor, selected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
   const { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats } =
     useRecordData(query.data, today);
   const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights, profile);
@@ -98,29 +118,21 @@ export function App() {
   const { undoUrge, stamp, undoStamp } = mutations;
   const resetTest = useTestPresetReset(invalidate, openTestPreset);
 
-  const switchMode = (m: Mode) => {
+  function openTestPreset(preset: TestPresetId) {
+    profileSettings.resetTest();
+    setTestPresetRevision((revision) => revision + 1);
+    setSupportEntry(undefined);
     dismiss();
     clearReaction();
     setPausedSurvey(undefined);
     setRest(undefined);
     setProfileOpen(false);
     setHistoryOpen(false);
-    setMode(m);
-    setSelected(today);
     closeDay();
     closeRecord();
     closeUrge();
     closeWeight();
     closeSettings();
-    persistMode(m);
-    showToast(m === "test" ? "検証データを表示しています" : "本番データを表示しています");
-  };
-
-  function openTestPreset(preset: TestPresetId) {
-    profileSettings.resetTest();
-    setTestPresetRevision((revision) => revision + 1);
-    setSupportEntry(undefined);
-    switchMode("test");
     goToToday();
     setTab(preset === "timer" ? "support" : preset === "history" ? "calendar" : "home");
     const option = TEST_PRESETS.find(({ id }) => id === preset);
@@ -137,7 +149,7 @@ export function App() {
     setTab("support");
   };
 
-  const ready = query.data && mode !== null;
+  const ready = query.data;
   const homeVisible = tab === "home" && !!ready && !hidden;
   const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !profileOpen && !dayOpen &&
     !sheet && !urgeSheet && !weightSheetOpen && !historyOpen;
@@ -176,7 +188,7 @@ export function App() {
               resetTest.reset();
               setSettingsOpen(true);
             }} />
-          <RecordsStatus loading={query.isPending || mode === null} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
+          <RecordsStatus loading={query.isPending} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
           {tab === "home" && !ready && activeHold && (
             <RestEntry hold={activeHold} offset={timeOffset} onOpen={() => setRest({})} />
@@ -212,7 +224,7 @@ export function App() {
             />
           )}
 
-          {tab === "support" && mode !== null && (
+          {tab === "support" && (
             support.data ? (
               <SupportScreen key={effectiveMode === "test" ? `test-${testPresetRevision}` : "prod"}
                 mode={effectiveMode} data={support.data} offset={support.data.offset}
@@ -282,13 +294,11 @@ export function App() {
             onAppearance={changeAppearance}
             hideOnOpen={hideOnOpen}
             onHideOnOpen={changeHideOnOpen}
-            counts={query.data?.counts}
             resetting={resetTest.isPending}
             testPreset={query.data?.testPreset ?? "standard"}
             testResetError={resetTest.isError ? "検証データを入れ替えられませんでした。もう一度お試しください。" : ""}
-            onMode={switchMode}
             onReset={(preset) => {
-              if (resetTest.isPending) return;
+              if (effectiveMode !== "test" || resetTest.isPending) return;
               daily.discardDraft("test");
               resetTest.mutate(preset);
             }}
@@ -304,11 +314,11 @@ export function App() {
       </div>
       {rest && !hidden && !holdMessage && (
         <RestSheet onClose={() => setRest(undefined)} onHide={() => setHidden(true)}
-          question={!rest.onFinished && mode != null ? nextRestQuestion(profile, daily.day) : undefined}
+          question={!rest.onFinished ? nextRestQuestion(profile, daily.day) : undefined}
           onQuestionOpen={(field) => profileSettings.update({ lastRestQuestion: { field, day: daily.day } })}
           onAnswer={(field, value) => profileSettings.update({ [field]: value })}
           onFinished={rest.onFinished && (() => { setRest(undefined); rest.onFinished?.(); })}
-          onRecord={mode == null || rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
+          onRecord={rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
       )}
       {profileOpen && !hidden && !holdMessage && <ProfileSetup profile={profile}
         onSave={(changes) => { profileSettings.update(changes); setProfileOpen(false); }}

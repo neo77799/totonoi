@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { TestPresetId } from "../../../server/src/test-data/presets";
-import type { Data, Mode } from "../records/types";
+import type { Mode } from "../records/types";
 import type { Profile } from "../profile/model";
 import { ProfileSettings } from "../profile/ProfileForms";
 import { OtomoSettings } from "./OtomoSettings";
@@ -14,12 +14,10 @@ export function SettingsSheet({
   profile,
   onProfile,
   onProfileSetup,
-  counts,
   resetting,
   testPreset,
   testResetError,
   hideOnOpen,
-  onMode,
   onReset,
   onHideOnOpen,
   onClose,
@@ -30,17 +28,14 @@ export function SettingsSheet({
   profile: Profile;
   onProfile: (changes: Partial<Profile>) => void;
   onProfileSetup: () => void;
-  counts: Data["counts"] | undefined;
   resetting: boolean;
   testPreset: TestPresetId;
   testResetError: string;
   hideOnOpen: boolean;
-  onMode: (m: Mode) => void;
   onReset: (preset: TestPresetId) => void;
   onHideOnOpen: (v: boolean) => void;
   onClose: () => void;
 }) {
-  const [pendingMode, setPendingMode] = useState<Mode | null>(null);
   const [showOtomo, setShowOtomo] = useState(false);
   const openOtomo = useRef<HTMLButtonElement>(null);
   const returnToOtomo = useRef(false);
@@ -99,54 +94,9 @@ export function SettingsSheet({
 
           <ProfileSettings key={mode} profile={profile} onChange={onProfile} onSetup={onProfileSetup} />
 
-          <p className="mt-5 mb-2 text-sm font-bold">表示・記録するデータ</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              aria-pressed={mode === "test"}
-              className={`rounded-3xl p-4 text-left transition active:scale-[0.98] ${mode === "test" ? "bg-[var(--test-bg)] ring-2 ring-[var(--test-ring)]" : "bg-[var(--surface-soft)]"}`}
-              onClick={() => mode !== "test" && setPendingMode("test")}
-            >
-              <span className="block font-bold">検証データ{mode === "test" ? "（表示中）" : ""}</span>
-              <span className="mt-1 block text-xs leading-relaxed text-[var(--dim)]">
-                サンプル記録で自由に試せる場所{counts ? `（${counts.test}件）` : ""}
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "prod"}
-              className={`rounded-3xl p-4 text-left transition active:scale-[0.98] ${mode === "prod" ? "bg-[var(--surface-soft)] ring-2 ring-[var(--accent)]" : "bg-[var(--surface-soft)]"}`}
-              onClick={() => mode !== "prod" && setPendingMode("prod")}
-            >
-              <span className="block font-bold">本番データ{mode === "prod" ? "（表示中）" : ""}</span>
-              <span className="mt-1 block text-xs leading-relaxed text-[var(--dim)]">
-                実際に記録していく場所{counts ? `（${counts.prod}件）` : ""}
-              </span>
-            </button>
-          </div>
-          {pendingMode && (
-            <div role="alert" className="mt-3 rounded-3xl bg-[var(--surface-soft)] p-4 text-sm">
-              <p className="font-bold">
-                {pendingMode === "prod" ? "本番データ" : "検証データ"}に切り替えますか？
-              </p>
-              <p className="mt-1 text-[var(--dim)]">
-                表示だけでなく、これからの記録先も{pendingMode === "prod" ? "本番データ" : "検証データ（サンプル側）"}に変わります。
-              </p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" className="flex-1 rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)]" onClick={() => onMode(pendingMode)}>
-                  切り替える
-                </button>
-                <button type="button" className="flex-1 rounded-full bg-[var(--surface)] py-3 font-bold" onClick={() => setPendingMode(null)}>
-                  やめる
-                </button>
-              </div>
-            </div>
+          {mode === "test" && (
+            <TestPresetSettings current={testPreset} resetting={resetting} error={testResetError} onReset={onReset} />
           )}
-          <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
-            検証データと本番データは完全に分かれて保存されます。切り替えても、もう一方の記録には影響しません。
-          </p>
-
-          <TestPresetSettings current={testPreset} resetting={resetting} error={testResetError} onReset={onReset} />
 
           <button ref={openOtomo} type="button" className="mt-5 flex min-h-11 w-full items-center justify-between gap-3 rounded-3xl bg-[var(--surface-soft)] px-4 py-3 text-left text-sm font-bold"
             onClick={() => { returnToOtomo.current = true; setShowOtomo(true); }}>

@@ -1,6 +1,7 @@
 import { defineAction, z } from "@hatch/space-sdk";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
+import { requireDataset } from "../deployment";
 import * as schema from "../schema";
 import type { SupportDatabase } from "../support/database";
 import { dataset } from "../action-fields";
@@ -39,6 +40,7 @@ export const recordListActions = {
       testPreset: testPresetField,
     }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = ctx.db<typeof schema>();
       const rows = await db
         .select()
@@ -56,10 +58,8 @@ export const recordListActions = {
         .where(eq(schema.weights.dataset, args.dataset))
         .orderBy(asc(schema.weights.date));
       const counts = { prod: 0, test: 0 };
-      const recordCounts = await db.select({ dataset: schema.records.dataset, total: count() })
-        .from(schema.records).groupBy(schema.records.dataset);
-      for (const { dataset, total } of recordCounts) counts[dataset] = total;
-      const hasProdData = counts.prod > 0 || await hasOtherProdData(db);
+      counts[args.dataset] = rows.length;
+      const hasProdData = args.dataset === "prod" && (counts.prod > 0 || await hasOtherProdData(db));
       const linked = await db.select({
         recordId: schema.supportSessions.recordId,
         startedAt: schema.supportSessions.startedAt,
@@ -80,7 +80,7 @@ export const recordListActions = {
         weights: ws.map((w) => ({ date: w.date, kg: w.kg })),
         counts,
         hasProdData,
-        testPreset: await readTestPreset(db),
+        testPreset: args.dataset === "test" ? await readTestPreset(db) : "standard",
       };
     },
   }),

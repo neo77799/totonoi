@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "../schema";
 import { testPresetField } from "./contract";
 import { initializeTestSamples, restoreTestSamples } from "./seed";
+import { requireDataset } from "../deployment";
 
 export const testDataActions = {
   seedTestData: defineAction({
@@ -10,6 +11,7 @@ export const testDataActions = {
     request: z.object({}),
     response: z.object({ seeded: z.boolean() }),
     async handler(ctx) {
+      requireDataset("test");
       const seeded = await initializeTestSamples(ctx.db<typeof schema>());
       if (seeded) ctx.invalidateQueries();
       return { seeded };
@@ -21,6 +23,7 @@ export const testDataActions = {
     request: z.object({ preset: testPresetField.optional() }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, { preset = "standard" }) {
+      requireDataset("test");
       const db = ctx.db<typeof schema>();
       await db.transaction(async (tx) => {
         await tx.delete(schema.counselingEntries).where(eq(schema.counselingEntries.dataset, "test"));

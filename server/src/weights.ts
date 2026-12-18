@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "./schema";
 import type { SupportDatabase } from "./support/database";
 import { dataset, type Dataset } from "./action-fields";
+import { requireDataset } from "./deployment";
 
 export async function saveWeight(
   db: SupportDatabase,
@@ -35,6 +36,7 @@ export const weightActions = {
     }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = ctx.db<typeof schema>();
       if (args.kg == null) {
         await db

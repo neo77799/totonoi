@@ -4,6 +4,7 @@ import { DEFAULT_OTOMO, OTOMO_REACTIONS } from "./otomo";
 import { otomoSettings } from "./schema";
 import { database, type SupportDatabase } from "./support/database";
 import { dataset, otomoId, type Dataset } from "./action-fields";
+import { requireDataset } from "./deployment";
 
 const item = z.object({ id: otomoId, name: z.string().trim().min(1).max(40), reaction: z.enum(OTOMO_REACTIONS), hidden: z.boolean() });
 const revision = z.number().int().nonnegative();
@@ -26,13 +27,17 @@ export const otomoActions = {
     description: "指定したデータ区分のおとも設定を読み込みます。",
     request: z.object({ dataset }),
     response: settings,
-    async handler(ctx, args) { return getOtomo(database(ctx), args.dataset); },
+    async handler(ctx, args) {
+      requireDataset(args.dataset);
+      return getOtomo(database(ctx), args.dataset);
+    },
   }),
   saveOtomo: defineAction({
     description: "指定したデータ区分のおとも設定を保存します。",
     request: settings.extend({ dataset }),
     response: settings,
     async handler(ctx, { dataset, revision, items }) {
+      requireDataset(dataset);
       const saved = await database(ctx).transaction(async (tx) => {
         const current = await getOtomo(tx, dataset);
         const byId = new Map(items.map((entry) => [entry.id, entry]));

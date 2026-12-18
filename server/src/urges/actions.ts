@@ -4,6 +4,7 @@ import * as schema from "../schema";
 import { parseDate } from "../support/records";
 import { dataset, rank } from "../action-fields";
 import { urgeOut, urgeToOut } from "./contract";
+import { requireDataset } from "../deployment";
 
 export const urgeActions = {
   addUrge: defineAction({
@@ -16,6 +17,7 @@ export const urgeActions = {
     }),
     response: z.object({ urge: urgeOut }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = ctx.db<typeof schema>();
       const [inserted] = await db
         .insert(schema.urges)
@@ -42,6 +44,7 @@ export const urgeActions = {
     }),
     response: z.object({ urge: urgeOut }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = ctx.db<typeof schema>();
       const [updated] = await db
         .update(schema.urges)
@@ -59,6 +62,7 @@ export const urgeActions = {
     request: z.object({ id: z.number().int().positive(), dataset }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = ctx.db<typeof schema>();
       await db
         .delete(schema.urges)

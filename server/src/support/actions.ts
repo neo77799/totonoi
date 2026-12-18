@@ -10,6 +10,7 @@ import { claimHoldOutcome, readSupportHolds } from "./outcomes";
 import { writeRecord } from "./records";
 import { dataset, id, rank, type Dataset } from "../action-fields";
 import { planSetup, sessionSetup, type PlanSetup } from "./types";
+import { requireDataset } from "../deployment";
 
 const ok = z.object({ ok: z.boolean() });
 const outcomeKind = z.enum(["achieved", "failed"]);
@@ -39,6 +40,7 @@ export const supportActions = {
     request: z.object({ dataset }),
     response: z.object({ serverNow: z.number(), holds: z.array(holdOut), plans: z.array(planOut), sessions: z.array(sessionOut) }),
     async handler(ctx, { dataset }) {
+      requireDataset(dataset);
       const db = database(ctx);
       const now = Date.now();
       const holds = await readSupportHolds(db, dataset, now);
@@ -59,6 +61,7 @@ export const supportActions = {
     request: z.object({ dataset, id: z.number().int().positive(), result: outcomeKind }),
     response: z.object({ claimed: z.boolean() }),
     async handler(ctx, { dataset, id, result }) {
+      requireDataset(dataset);
       const claimed = await database(ctx).transaction((tx) => claimHoldOutcome(tx, dataset, id, result, Date.now()));
       return { claimed };
     },
@@ -70,6 +73,7 @@ export const supportActions = {
       .refine(({ days, deadline }) => (days == null) !== (deadline == null)),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).transaction(async (tx) => {
         const now = Date.now();
         await startHold(tx, args.dataset, args.days != null ? now + args.days * DAY_MS : args.deadline!, now);
@@ -84,6 +88,7 @@ export const supportActions = {
     request: z.object({ dataset, id, name: z.string().trim().min(1).max(60), setup: planSetup }),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).transaction(async (tx) => {
         const previous = args.setup.partner === "partner" && args.setup.companionKind === undefined
           ? (await tx.select({ setup: supportPlans.setup }).from(supportPlans).where(and(
@@ -116,6 +121,7 @@ export const supportActions = {
     request: sessionId,
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).delete(supportPlans).where(and(eq(supportPlans.dataset, args.dataset), eq(supportPlans.id, args.id)));
       ctx.invalidateQueries();
       return { ok: true };
@@ -127,6 +133,7 @@ export const supportActions = {
     request: sessionId.extend({ setup: sessionSetup }),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).transaction(async (tx) => {
         const pending = await tx.select({ id: supportSessions.id }).from(supportSessions)
           .where(and(eq(supportSessions.dataset, args.dataset), ne(supportSessions.state, "saved"))).limit(1);
@@ -151,6 +158,7 @@ export const supportActions = {
     request: sessionId.extend({ command: z.enum(["cooldownStart", "cooldownEnd", "stop", "discard"]) }),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).transaction(async (tx) => {
         const where = and(eq(supportSessions.id, args.id), eq(supportSessions.dataset, args.dataset));
         const [session] = await tx.select().from(supportSessions).where(where).limit(1);
@@ -190,6 +198,7 @@ export const supportActions = {
     }),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).transaction(async (tx) => {
         const where = and(eq(supportSessions.id, args.id), eq(supportSessions.dataset, args.dataset));
         const [session] = await tx.select().from(supportSessions).where(where).limit(1);

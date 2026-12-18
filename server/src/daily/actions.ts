@@ -4,6 +4,7 @@ import { dailyCheckIns, urges, weights } from "../schema";
 import { database, type SupportDatabase } from "../support/database";
 import { dataset, id, rank, type Dataset } from "../action-fields";
 import { DAILY_CLAIM_LEASE_MS, DAILY_INTENTIONS, dailyCheckInDay, jstCalendarDay } from "./day";
+import { requireDataset } from "../deployment";
 
 const dayKey = z.iso.date();
 const intention = z.enum(DAILY_INTENTIONS);
@@ -38,6 +39,7 @@ export const dailyActions = {
       claimAvailableAt: z.number().nullable(),
     }),
     async handler(ctx, { dataset }) {
+      requireDataset(dataset);
       const serverNow = Date.now();
       const day = dailyCheckInDay(serverNow);
       const [current] = await database(ctx).select({
@@ -55,6 +57,7 @@ export const dailyActions = {
     request: claimKey,
     response: z.object({ claimed: z.boolean(), day: dayKey, calendarDay: dayKey }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = database(ctx);
       const now = Date.now();
       const day = dailyCheckInDay(now);
@@ -80,6 +83,7 @@ export const dailyActions = {
     request: claimKey,
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const db = database(ctx);
       const [skipped] = await db.update(dailyCheckIns).set({ status: "skipped" })
         .where(and(ownedClaim(args), eq(dailyCheckIns.status, "claimed"))).returning({ day: dailyCheckIns.day });
@@ -101,6 +105,7 @@ export const dailyActions = {
     }),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).transaction(async (tx) => {
         const [saved] = await tx.update(dailyCheckIns).set({ status: "saved", intention: args.intention ?? null })
           .where(and(ownedClaim(args), eq(dailyCheckIns.status, "claimed"))).returning({ day: dailyCheckIns.day });
@@ -134,6 +139,7 @@ export const dailyActions = {
     request: base.extend({ intention }),
     response: ok,
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const [updated] = await database(ctx).update(dailyCheckIns).set({ intention: args.intention }).where(and(
         dailyRow(args.dataset, args.day), eq(dailyCheckIns.status, "saved"), isNotNull(dailyCheckIns.intention),
       )).returning({ day: dailyCheckIns.day });

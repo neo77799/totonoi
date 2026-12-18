@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { counselingEntries } from "../schema";
 import { database } from "../support/database";
 import { dataset, id, rank, type Dataset } from "../action-fields";
+import { requireDataset } from "../deployment";
 
 const answer = rank.nullable();
 const answers = z.object({ mood: answer, sleep: answer, fatigue: answer, condition: answer, urge: answer });
@@ -34,6 +35,7 @@ export const counselingActions = {
     request: z.object({ dataset }),
     response: z.object({ entries: z.array(entry) }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const entries = await database(ctx).select(columns).from(counselingEntries)
         .where(eq(counselingEntries.dataset, args.dataset))
         .orderBy(desc(counselingEntries.recordedAt), desc(counselingEntries.id));
@@ -46,6 +48,7 @@ export const counselingActions = {
     request: write,
     response: z.object({ entry }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const saved = await database(ctx).transaction(async (tx) => {
         const [inserted] = await tx.insert(counselingEntries).values({
           id: args.id,
@@ -68,6 +71,7 @@ export const counselingActions = {
     request: write,
     response: z.object({ entry }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       const [saved] = await database(ctx).update(counselingEntries).set(args.answers)
         .where(matchEntry(args.dataset, args.id)).returning(columns);
       if (!saved) throw new Error("その記録は見つかりませんでした。");
@@ -81,6 +85,7 @@ export const counselingActions = {
     request: keyed,
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
+      requireDataset(args.dataset);
       await database(ctx).delete(counselingEntries).where(matchEntry(args.dataset, args.id));
       ctx.invalidateQueries();
       return { ok: true };
