@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { useQuery } from "@tanstack/react-query";
 import { TEST_PRESETS, type TestPresetId } from "../../server/src/test-data/presets";
@@ -72,6 +72,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [testPresetRevision, setTestPresetRevision] = useState(0);
   const [pausedSurvey, setPausedSurvey] = useState<PausedSurvey>();
@@ -183,11 +184,12 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           </defs>
         </svg>
 
+        <div inert={settingsOpen}>
         <main className="mx-auto w-full max-w-2xl px-4 pb-32">
-            <AppHeader mode={effectiveMode} onHide={() => setHidden(true)} onSettings={() => {
-              resetTest.reset();
-              setSettingsOpen(true);
-            }} />
+          <AppHeader mode={effectiveMode} settingsButton={settingsButton} onHide={() => setHidden(true)} onSettings={() => {
+            resetTest.reset();
+            setSettingsOpen(true);
+          }} />
           <RecordsStatus loading={query.isPending} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
           {tab === "home" && !ready && activeHold && (
@@ -283,6 +285,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
             onUndoUrge={(id) => undoUrge.mutate({ dataset: toast.dataset ?? effectiveMode, id })}
           />
         )}
+        </div>
 
         {settingsOpen && (
           <SettingsSheet
@@ -302,7 +305,10 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               daily.discardDraft("test");
               resetTest.mutate(preset);
             }}
-            onClose={closeSettings}
+            onClose={() => {
+              closeSettings();
+              requestAnimationFrame(() => settingsButton.current?.focus({ preventScroll: true }));
+            }}
           />
         )}
 

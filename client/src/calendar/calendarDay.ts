@@ -1,5 +1,4 @@
 import { fmtDate } from "../records/dates";
-import type { UrgeItem } from "../records/types";
 import type { Hold } from "../support/model";
 import { calendarHoldLabel, holdFailureLabel } from "./holdPeriods";
 
@@ -11,11 +10,6 @@ export type CalendarDay = {
   holds: readonly Hold[];
   failed: boolean;
 };
-
-export function dailyUrgeAverage(urges: readonly UrgeItem[] | undefined) {
-  if (!urges?.length) return;
-  return (urges.reduce((sum, urge) => sum + urge.level, 0) / urges.length).toFixed(1);
-}
 
 export function calendarDayLabel(day: CalendarDay, isToday: boolean, now: number) {
   return [

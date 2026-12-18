@@ -1,13 +1,21 @@
+import type { Ref } from "react";
 import type { Mode } from "../records/types";
 
-export function AppHeader({ mode, onHide, onSettings }: { mode: Mode; onHide: () => void; onSettings: () => void }) {
+export function AppHeader({ mode, onHide, onSettings, settingsButton }: {
+  mode: Mode;
+  onHide: () => void;
+  onSettings: () => void;
+  settingsButton: Ref<HTMLButtonElement>;
+}) {
   return (
-    <div className="flex items-center justify-end gap-2 pt-3">
-      {mode === "test" && (
-        <span role="status" className="min-w-0 flex-1 rounded-full bg-[var(--test-bg)] px-4 py-2.5 text-center text-sm font-bold text-[var(--test-text)] ring-2 ring-[var(--test-ring)]">
-          検証データ表示中（記録はサンプル側へ）
-        </span>
-      )}
+    <header className="flex items-center gap-2 pt-3">
+      <div className="min-w-0 flex-1">
+        {mode === "test" ? (
+          <span role="status" className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 rounded-2xl bg-[var(--test-bg)] px-2.5 py-1 text-xs font-bold text-[var(--test-text)] ring-1 ring-[var(--test-ring)] sm:px-3">
+            <span>検証環境</span><span>記録はサンプル側へ</span>
+          </span>
+        ) : <span className="text-lg font-bold sm:text-xl">ととのい日和</span>}
+      </div>
       <button
         type="button"
         aria-label="画面をかくす"
@@ -23,7 +31,8 @@ export function AppHeader({ mode, onHide, onSettings }: { mode: Mode; onHide: ()
       <button
         type="button"
         aria-label="設定を開く"
-        className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface)] px-4 py-2.5 text-sm font-bold shadow-sm transition active:scale-95"
+        ref={settingsButton}
+        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface)] px-3.5 text-sm font-bold shadow-sm transition active:scale-95"
         onClick={onSettings}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -32,6 +41,6 @@ export function AppHeader({ mode, onHide, onSettings }: { mode: Mode; onHide: ()
         </svg>
         設定
       </button>
-    </div>
+    </header>
   );
 }

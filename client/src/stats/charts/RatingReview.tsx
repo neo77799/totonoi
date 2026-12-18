@@ -5,12 +5,12 @@ import { ratingBreakdown, ratingLevels, type Range } from "../reviewData";
 import { ChartCard } from "./ChartCard";
 import { DailyRatingChart, ratingMetrics } from "./DailyRatingChart";
 
-export function RatingReview({ records, range }: { records: RecordItem[]; range: Range }) {
+export function RatingReview({ records, range, period }: { records: RecordItem[]; range: Range; period: string }) {
   const metrics = ratingMetrics.map(({ field, ...metric }) => ({ ...metric, field, ...ratingBreakdown(records, field) }));
   const max = Math.max(1, ...metrics.flatMap(({ counts }) => [...counts.values()]));
 
   return (
-    <ChartCard title="評価の内訳" description={`ととのい記録 ${records.length}件`}>
+    <ChartCard title="評価の内訳" description={`${period}・ととのい記録 ${records.length}件`}>
       <table aria-label="評価の内訳（件数）" className="mt-3 w-full table-fixed border-collapse text-left text-sm tabular-nums">
         <colgroup><col className="w-12" /><col /><col /></colgroup>
         <thead>

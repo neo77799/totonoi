@@ -4,7 +4,12 @@ import { field as inputStyle, primaryButton, secondaryButton } from "../support/
 import { address, nicknameLength, nicknameLimit, profileOptions, profileQuestions, restQuestions, type ChoiceField, type Profile } from "./model";
 
 const setupSteps = ["nickname", "shortcut", "tone", "checkIn"] as const;
-const settingsChoices = ["shortcut", "tone", "checkIn", ...restQuestions] as const;
+const profileSteps = [...setupSteps, ...restQuestions] as const;
+const profileGroups = [
+  { title: "呼び方・声かけ", fields: ["nickname", "tone"] },
+  { title: "ホーム・今日の相談", fields: ["shortcut", "checkIn"] },
+  { title: "休憩・サポート", fields: restQuestions },
+] as const;
 const settingsLabels = {
   shortcut: "ホームの近道", tone: "声かけ", checkIn: "毎日の相談",
   rest: "休憩中の声かけ", pace: "ふだんのペース", otomo: "おともの提案",
@@ -91,36 +96,85 @@ export function ProfileSetup({ profile, onSave, onClose }: {
   );
 }
 
-export function ProfileSettings({ profile, onChange, onSetup }: {
+export function ProfileSettings({ profile, onChange, onSetup, onQuestions }: {
   profile: Profile;
   onChange: (changes: Partial<Profile>) => void;
   onSetup: () => void;
+  onQuestions: () => void;
 }) {
   const [nickname, setNickname] = useState(profile.nickname ?? "");
   return (
-    <details className="mt-5 rounded-3xl bg-[var(--surface-soft)] px-4">
-      <summary className="cursor-pointer py-3 text-sm font-bold">ととまるの好み</summary>
-      <div className="grid gap-3 pb-4">
-        <NicknameInput value={nickname} onChange={setNickname} />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={primaryButton}
-            disabled={nicknameLength(nickname) > nicknameLimit || nickname.trim() === (profile.nickname ?? "")}
-            onClick={() => { const value = nickname.trim(); setNickname(value); onChange({ nickname: value || undefined }); }}>ニックネームを保存</button>
-          {profile.nickname && <button type="button" className={secondaryButton}
-            onClick={() => { setNickname(""); onChange({ nickname: undefined }); }}>ニックネームを削除</button>}
-        </div>
-        {settingsChoices.map((choice) => (
-          <label key={choice} className="grid gap-1 text-sm font-bold">
-            {settingsLabels[choice]}
-            <select className={inputStyle} value={profile[choice] ?? ""}
-              onChange={(event) => onChange({ [choice]: event.target.value || undefined })}>
-              <option value="">未設定</option>
-              {Object.entries(profileOptions[choice]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-        ))}
-        <button type="button" className={secondaryButton} onClick={onSetup}>はじめの質問を開く</button>
-      </div>
-    </details>
+    <div className="grid gap-3">
+      {profileSteps.some((step) => !profile[step]) && (
+        <button type="button" className={primaryButton} onClick={onQuestions}>未回答の質問に答える</button>
+      )}
+      {profileGroups.map(({ title, fields }) => (
+        <section key={title} className="grid gap-3 rounded-2xl border border-[var(--border)] p-3">
+          <h3 className="font-bold">{title}</h3>
+          {fields.map((choice) => choice === "nickname" ? (
+            <div key={choice} className="grid gap-2">
+              <NicknameInput value={nickname} onChange={setNickname} />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={primaryButton}
+                  disabled={nicknameLength(nickname) > nicknameLimit || nickname.trim() === (profile.nickname ?? "")}
+                  onClick={() => { const value = nickname.trim(); setNickname(value); onChange({ nickname: value || undefined }); }}>ニックネームを保存</button>
+                {profile.nickname && <button type="button" className={secondaryButton}
+                  onClick={() => { setNickname(""); onChange({ nickname: undefined }); }}>ニックネームを削除</button>}
+              </div>
+            </div>
+          ) : (
+            <label key={choice} className="grid gap-1 text-sm font-bold">
+              {settingsLabels[choice]}
+              <select className={inputStyle} value={profile[choice] ?? ""}
+                onChange={(event) => onChange({ [choice]: event.target.value || undefined })}>
+                <option value="">未設定</option>
+                {Object.entries(profileOptions[choice]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          ))}
+        </section>
+      ))}
+      <button type="button" className={secondaryButton} onClick={onSetup}>はじめの質問を開く</button>
+    </div>
+  );
+}
+
+export function UnansweredProfileQuestions({ profile, onAnswer, onDone }: {
+  profile: Profile;
+  onAnswer: (changes: Partial<Profile>) => void;
+  onDone: () => void;
+}) {
+  const [steps] = useState(() => profileSteps.filter((step) => !profile[step]));
+  const [index, setIndex] = useState(0);
+  const [nickname, setNickname] = useState("");
+  const question = useRef<HTMLParagraphElement>(null);
+  const step = steps.slice(index).find((candidate) => !profile[candidate]);
+
+  useEffect(() => { question.current?.focus(); }, [step]);
+
+  function advance(changes?: Partial<Profile>) {
+    if (!step) return;
+    if (changes) onAnswer(changes);
+    setIndex(steps.indexOf(step) + 1);
+  }
+
+  return (
+    <div className="grid gap-3">
+      <Guide mood={step ? "normal" : "happy"}>
+        <p ref={question} tabIndex={-1} className="outline-none">
+          {step === "nickname" ? "なんて呼んだらいい？" : step ? profileQuestions[step] : "教えてくれてありがとう。"}
+        </p>
+      </Guide>
+      {step === "nickname" ? (
+        <>
+          <NicknameInput value={nickname} onChange={setNickname} />
+          <button type="button" className={primaryButton} disabled={!nickname.trim() || nicknameLength(nickname) > nicknameLimit}
+            onClick={() => advance({ nickname: nickname.trim() })}>次へ</button>
+        </>
+      ) : step ? Object.entries(profileOptions[step]).map(([value, label]) => (
+        <button key={value} type="button" className={secondaryButton} onClick={() => advance({ [step]: value })}>{label}</button>
+      )) : <button type="button" className={primaryButton} onClick={onDone}>ととまるの設定に戻る</button>}
+      {step && <button type="button" className={secondaryButton} onClick={() => advance()}>スキップ</button>}
+    </div>
   );
 }

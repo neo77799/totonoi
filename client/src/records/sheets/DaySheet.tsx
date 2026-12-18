@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dailyUrgeAverage } from "../../calendar/calendarDay";
+import { dailyUrgeAverage } from "../urgeAverage";
 import { FutureConfirm } from "../../components/FutureConfirm";
 import { FlameIcon } from "../../components/markers";
 import { fmtDate, localInputValue } from "../dates";

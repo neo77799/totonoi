@@ -14,7 +14,7 @@ export function TestPresetSettings({ current, error, resetting, onReset }: {
   const option = TEST_PRESETS.find(({ id }) => id === selected);
 
   return (
-    <section aria-labelledby="test-preset-title" className="mt-5 rounded-3xl border border-[var(--border)] p-4" aria-busy={resetting}>
+    <section aria-labelledby="test-preset-title" className="rounded-3xl border border-[var(--border)] p-4" aria-busy={resetting}>
       <h3 id="test-preset-title" className="text-sm font-bold">検証シナリオ</h3>
       {active && <p className="mt-1 text-xs text-[var(--dim)]">現在のシナリオ {active.label}</p>}
       <label className="mt-3 grid gap-1 text-sm font-bold">

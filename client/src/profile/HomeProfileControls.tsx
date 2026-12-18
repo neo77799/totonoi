@@ -9,7 +9,7 @@ export function HomeProfileControls({ showIntro, onStart, onDismiss, shortcut, o
 }) {
   if (!showIntro && !shortcut && !onCheckIn) return null;
   return (
-    <div className="mb-3">
+    <div className="mt-3">
       {showIntro && (
         <section aria-label="ととまるからの案内" className="mb-2 rounded-3xl bg-[var(--surface)] p-3.5">
           <p className="mb-2 text-sm font-bold">ととまるに、きみの好みを教えてくれる？</p>

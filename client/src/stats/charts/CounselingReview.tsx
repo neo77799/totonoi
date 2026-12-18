@@ -4,7 +4,7 @@ import type { CounselingEntry } from "../../counseling/useCounseling";
 import { inRange, type Range } from "../reviewData";
 import { RankTimeline } from "./RankTimeline";
 
-export function CounselingReview({ entries, range }: { entries: readonly CounselingEntry[]; range: Range }) {
+export function CounselingReview({ entries, range, period }: { entries: readonly CounselingEntry[]; range: Range; period: string }) {
   const [field, setField] = useState<keyof Omit<CounselingEntry, "id" | "recordedAt">>("mood");
   const question = counselingQuestions.find((question) => question.key === field)!;
   const current = entries.filter((entry) => inRange(entry.recordedAt, range));
@@ -24,8 +24,8 @@ export function CounselingReview({ entries, range }: { entries: readonly Counsel
           {counselingQuestions.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
-      <RankTimeline key={field} title={question.label} points={points} total={current.length} range={range}
-        labels={question.labels} color="var(--hold-line)" />
+      <RankTimeline key={field} title={question.label} points={points} range={range} singleAsCard
+        description={`${period}・入力 ${points.length}件 / 全 ${current.length}件`} labels={question.labels} color="var(--hold-line)" />
     </section>
   );
 }

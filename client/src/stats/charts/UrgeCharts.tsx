@@ -1,61 +1,48 @@
-import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import { useMemo } from "react";
+import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from "recharts";
 import { FlameIcon } from "../../components/markers";
 import { URGE_LABELS } from "../../records/labels";
 import type { Stats } from "../calculateStats";
-import type { ChartData } from "../useChartData";
+import { dateKey, fmtShortDate, fmtTime } from "../../records/dates";
+import type { UrgeItem } from "../../records/types";
+import { dailyUrgePoints, graphRange } from "../reviewData";
+import { RankTimeline } from "./RankTimeline";
 import { ChartCard, ChartViewport } from "./ChartCard";
-import { axisTick, chartMargin, labelsFit, shortDateTick, tooltipStyle, valueLabel } from "./chartStyles";
+import { axisTick, chartMargin, tooltipStyle, valueLabel } from "./chartStyles";
 
 const levelTicks = [1, 2, 3, 4, 5];
 
-export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeChart"]; stats: Stats }) {
+export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]; today: string; stats: Stats }) {
+  const range = useMemo(() => graphRange(today, 30), [today]);
+  const points = useMemo(() => dailyUrgePoints(urges, range), [urges, range]);
   const hasBlankData = stats.blankVsUrge.some((bucket) => bucket.count > 0);
 
   return (
     <>
       <h2 className="pt-2 text-base font-bold">ほてほて</h2>
-      <ChartCard
-        title={<><FlameIcon size={20} />ほてほて度の推移</>}
-        description="直近20回（Lv1〜5）"
-        table={urgeChart.length > 0 ? {
-          columns: ["日付", "ほてほて度"],
-          rows: urgeChart.map(({ label, level }) => [label, "Lv" + level + "（" + (URGE_LABELS[level] ?? "") + "）"]),
-        } : undefined}
-      >
-        {urgeChart.length === 0 ? (
-          <p className="py-4 text-center text-sm text-[var(--dim)]">ホームの「今ほてほてしてる」から記録すると、ここに推移が出ます。</p>
-        ) : (
-          <ChartViewport>
-            {(width) => (
-              <LineChart accessibilityLayer data={urgeChart} margin={chartMargin}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="label" tick={axisTick} tickFormatter={shortDateTick} padding={{ left: 12, right: 12 }} axisLine={false} tickLine={false} minTickGap={12} interval="preserveStartEnd" />
-                <YAxis width={26} domain={[1, 5]} ticks={levelTicks} tick={axisTick} axisLine={false} tickLine={false} />
-                <Tooltip
-                  trigger="click"
-                  formatter={(value) => "Lv" + value + "（" + (URGE_LABELS[Number(value)] ?? "") + "）"}
-                  itemStyle={{ color: "var(--text)" }} contentStyle={tooltipStyle}
-                />
-                <Line
-                  type="linear"
-                  dataKey="level"
-                  name="ほてほて度"
-                  stroke="var(--flame)"
-                  strokeWidth={2.5}
-                  dot={urgeChart.length === 1 || labelsFit(width, urgeChart.length, 11) ? { r: 3, fill: "var(--flame)" } : false}
-                  activeDot={{ r: 5 }}
-                  isAnimationActive={false}
-                >
-                  {labelsFit(width, urgeChart.length, 21) && <LabelList dataKey="level" position="top" style={valueLabel} />}
-                </Line>
-              </LineChart>
-            )}
-          </ChartViewport>
+      <RankTimeline
+        title="ほてほて度の推移" icon={<FlameIcon size={20} />} description="直近30日・日平均"
+        points={points} range={range} color="var(--flame-deep)"
+        formatTime={(time) => fmtShortDate(dateKey(new Date(time)))}
+        formatValue={(point) => `平均 ${point.value.toFixed(1)}・${point.entries.length}件`}
+        selectedDetails={(point) => (
+          <details key={point.id} className="mt-2 border-t border-[var(--border)]">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">この日の記録</summary>
+            <ul className="grid gap-1 pb-2 text-sm tabular-nums">
+              {point.entries.map(({ id, occurredAt, level }) => (
+                <li key={id} className="flex flex-wrap justify-between gap-x-2">
+                  <time dateTime={occurredAt}>{fmtTime(occurredAt)}</time>
+                  <span>Lv{level}（{URGE_LABELS[level]}）</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
-      </ChartCard>
+      />
 
       <ChartCard
         title="ブランクとほてほて度の関係"
+        description="全期間"
         table={hasBlankData ? {
           columns: ["ブランク", "平均Lv", "記録数"],
           rows: stats.blankVsUrge.map((bucket) => [bucket.label, bucket.avgLevel ?? "—", bucket.count]),
@@ -88,6 +75,7 @@ export function UrgeCharts({ urgeChart, stats }: { urgeChart: ChartData["urgeCha
 
       <ChartCard
         title="ほてほてから、ととのうまで"
+        description="全期間"
         table={stats.waitCount > 0 ? {
           columns: ["待ち時間", "回数"],
           rows: stats.waitBuckets.map(({ label, count }) => [label, count]),

@@ -2,26 +2,9 @@ import { useState } from "react";
 import { useDialogue } from "./dialogue";
 import { Guide } from "./Guide";
 import { card, field, formatSupportDate, holdPhase, inputDate, primaryButton, remaining, secondaryButton, type Hold } from "./model";
-import { useClock } from "./useSupport";
 
 const DAY_MS = 86400000;
 type Duration = 1 | 3 | 7 | "custom";
-
-export function HoldStatus({ hold, offset, onOpen }: { hold: Hold; offset: number; onOpen: () => void }) {
-  const now = useClock(offset, true);
-  if (hold.deadline <= now) return null;
-  return (
-    <button type="button" onClick={onOpen}
-      className="my-2 flex w-full items-center justify-between gap-2 rounded-2xl bg-[var(--hold-panel)] px-4 py-2.5 text-left text-sm text-[var(--text)]">
-      <span>
-        <span className="block font-bold">おあずけ中・あと{remaining(hold.deadline - now)}</span>
-        <span className="block text-xs text-[var(--dim)]">終了予定 {formatSupportDate(hold.deadline)}</span>
-        <span className="sr-only">。いまととのったを押すと失敗として記録します。おあずけの詳細を開く。</span>
-      </span>
-      <span className="text-xl" aria-hidden="true">›</span>
-    </button>
-  );
-}
 
 export function HoldPanel({ active, now, busy, running, onStart, onSupport }: {
   active?: Hold;

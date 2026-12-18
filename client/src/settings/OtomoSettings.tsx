@@ -23,7 +23,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
   const panel = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const leavePrompt = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef<HTMLElement>(null);
+  const returnFocus = useRef<{ id: string | null; scrollTop: number } | null>(null);
   const focusBeforeLeave = useRef<HTMLElement>(null);
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
   const [order, setOrder] = useState<OrderDraft>();
   const [notice, setNotice] = useState<Notice>();
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
   const dirty = Boolean(edit && edit.name.trim() !== edit.original || order && hasMoved(order));
   const visible = catalog.items.filter(({ hidden }) => !hidden);
   const hidden = catalog.items.filter((item) => item.hidden);
@@ -40,15 +41,37 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
     return item ? [item] : [];
   });
 
-  useEffect(() => { heading.current?.focus(); }, []);
+  const editingId = edit?.id;
+  useEffect(() => { heading.current?.focus(); }, [editingId]);
   useEffect(() => { if (confirmLeave) leavePrompt.current?.focus(); }, [confirmLeave]);
+
+  function finishEdit() {
+    setEdit(undefined);
+    const previous = returnFocus.current;
+    requestAnimationFrame(() => {
+      if (!previous || !scroll.current) return;
+      scroll.current.scrollTop = previous.scrollTop;
+      const control = Array.from(scroll.current.querySelectorAll<HTMLButtonElement>("[data-otomo-editor]"))
+        .find((button) => button.dataset.otomoEditor === (previous.id ?? ""));
+      if (control?.getClientRects().length) control.focus({ preventScroll: true });
+      else heading.current?.focus();
+    });
+  }
+
+  function leaveCurrent() {
+    setConfirmLeave(false);
+    if (edit) {
+      setNotice(undefined);
+      finishEdit();
+    } else onBack();
+  }
 
   function requestBack() {
     if (pending.current) return;
     if (dirty) {
       focusBeforeLeave.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setConfirmLeave(true);
-    } else onBack();
+    } else leaveCurrent();
   }
 
   function continueEditing() {
@@ -140,6 +163,8 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
 
   function startEdit(item?: OtomoItem) {
     const name = item?.name ?? "";
+    returnFocus.current = { id: item?.id ?? null, scrollTop: scroll.current?.scrollTop ?? 0 };
+    if (scroll.current) scroll.current.scrollTop = 0;
     setNotice(undefined);
     setEdit({ id: item?.id ?? null, original: name, name, revision: catalog.revision });
   }
@@ -156,17 +181,18 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
       ? [...catalog.items, { id: crypto.randomUUID(), name, hidden: false, reaction: "custom" as const }]
       : catalog.items.map((item) => item.id === edit.id ? { ...item, name } : item);
     void save(items, edit.revision, target, () => {
-      setEdit(undefined);
-      setNotice({ target: edit.id ?? "screen", text: edit.id == null ? `「${name}」を追加しました。` : "名前を保存しました。" });
-      requestAnimationFrame(() => returnFocus.current?.focus());
+      finishEdit();
+      setNotice({ target: "screen", text: edit.id == null ? `「${name}」を追加しました。` : "名前を保存しました。" });
     });
   }
 
   function toggleVisibility(item: OtomoItem) {
+    if (!edit || dirty) return;
     const next = catalog.items.map((entry) => entry.id === item.id ? { ...entry, hidden: !entry.hidden } : entry);
-    void save(next, catalog.revision, item.id, () => {
+    void save(next, edit.revision, item.id, () => {
+      if (item.hidden) setShowHidden(true);
+      finishEdit();
       setNotice({ target: "screen", text: `「${item.name}」を${item.hidden ? "再表示しました" : "非表示にしました"}。` });
-      heading.current?.focus();
     });
   }
 
@@ -192,22 +218,22 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
 
   function editor(target: string) {
     if (!edit) return null;
+    const item = edit.id == null ? undefined : byId.get(edit.id);
     return (
       <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); saveName(); }}>
         <label className="grid gap-1 text-sm font-bold">
           {edit.id == null ? "新しいおともの名前" : "おともの名前"}
-          <input type="text" autoFocus maxLength={40} required value={edit.name} className={field} disabled={busy}
+          <input type="text" maxLength={40} required value={edit.name} className={field} disabled={busy}
             onChange={(event) => setEdit({ ...edit, name: event.currentTarget.value })} />
         </label>
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className={primaryButton} disabled={busy || !edit.name.trim() || edit.name.trim() === edit.original}>保存</button>
-          <button type="button" className={secondaryButton} disabled={busy} onClick={() => {
-            setEdit(undefined);
-            setNotice(undefined);
-            requestAnimationFrame(() => returnFocus.current?.focus());
-          }}>取り消す</button>
-        </div>
+        <button type="submit" className={primaryButton} disabled={busy || !edit.name.trim() || edit.name.trim() === edit.original}>保存</button>
         {announce(target)}
+        {item && <div className="mt-4 border-t border-[var(--border)] pt-2">
+          <button type="button" aria-label={`${item.name}を${item.hidden ? "再表示" : "非表示"}`} disabled={busy || dirty}
+            className="min-h-11 rounded-2xl px-3 text-sm font-bold text-[var(--dim)] disabled:opacity-50"
+            onClick={() => toggleVisibility(item)}>{item.hidden ? "再表示する" : "非表示にする"}</button>
+          {dirty && <p className="text-xs text-[var(--dim)]">名前を保存してから表示設定を変更できます。</p>}
+        </div>}
       </form>
     );
   }
@@ -216,19 +242,12 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
     return (
       <ul className="divide-y divide-[var(--border)]">
         {items.map((item) => (
-          <li key={item.id} className="py-2">
-            {edit?.id === item.id ? editor(item.id) : (
-              <>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="min-w-0 flex-[1_0_6rem] break-words text-sm font-bold">{item.name}</span>
-                  <button type="button" aria-label={`${item.name}の名前を編集`} disabled={busy || Boolean(edit)} className={secondaryButton}
-                    onClick={(event) => { returnFocus.current = event.currentTarget; startEdit(item); }}>名前を編集</button>
-                  <button type="button" aria-label={`${item.name}を${item.hidden ? "再表示" : "非表示"}`} disabled={busy || Boolean(edit)} className={secondaryButton}
-                    onClick={() => toggleVisibility(item)}>{item.hidden ? "再表示" : "非表示"}</button>
-                </div>
-                {announce(item.id)}
-              </>
-            )}
+          <li key={item.id}>
+            <button type="button" data-otomo-editor={item.id} aria-label={`${item.name}の名前を編集`} disabled={busy}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2 py-2 text-left text-sm font-bold hover:bg-[var(--surface-soft)]"
+              onClick={() => startEdit(item)}>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span><span aria-hidden="true">›</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -241,15 +260,15 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
       <section ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={trapKeyboard}
         className="relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-[var(--surface)] pt-safe pb-safe sm:h-[min(88dvh,48rem)] sm:max-w-lg sm:rounded-[28px] sm:pt-0 sm:pb-0">
         <header className="z-10 shrink-0 border-b border-[var(--border)] px-4 py-3">
-          <button type="button" className={secondaryButton} disabled={busy} onClick={requestBack}>‹ 設定に戻る</button>
-          <h2 id={titleId} ref={heading} tabIndex={-1} className="mt-2 text-lg font-bold outline-none">おともを整える</h2>
+          <button type="button" className={secondaryButton} disabled={busy || confirmLeave} onClick={requestBack}>{edit ? "‹ おともを整える" : "‹ 設定に戻る"}</button>
+          <h2 id={titleId} ref={heading} tabIndex={-1} className="mt-2 text-lg font-bold outline-none">{edit ? edit.id == null ? "おともを追加" : "おともを編集" : "おともを整える"}</h2>
           {mode === "test" && <p className="text-sm text-[var(--dim)]">検証データ</p>}
           {confirmLeave && (
             <div className="mt-2 rounded-2xl border border-[var(--border)] p-2.5" role="group" aria-label="未保存の変更">
-              <p className="mb-1 text-sm font-bold">未保存の変更を破棄して、設定に戻りますか？</p>
+              <p className="mb-1 text-sm font-bold">未保存の変更を破棄して戻りますか？</p>
               <div className="flex flex-wrap gap-2">
                 <button ref={leavePrompt} type="button" className={secondaryButton} onClick={continueEditing}>編集を続ける</button>
-                <button type="button" className={primaryButton} onClick={onBack}>破棄して戻る</button>
+                <button type="button" className={primaryButton} onClick={leaveCurrent}>破棄して戻る</button>
               </div>
             </div>
           )}
@@ -258,15 +277,15 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
         <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3" inert={confirmLeave}>
           {catalog.loading && <p role="status" className="text-sm">おともを読み込んでいます…</p>}
           {catalog.failed && catalog.items.length === 0 && <button type="button" className={secondaryButton} onClick={() => void catalog.reload()}>もう一度読み込む</button>}
-          {!catalog.loading && !(catalog.failed && catalog.items.length === 0) && (order && orderedVisible ? (
+          {!catalog.loading && !(catalog.failed && catalog.items.length === 0) && (edit ? editor(edit.id ?? "add") : order && orderedVisible ? (
             <OtomoOrderEditor items={orderedVisible} disabled={busy} scrollRef={scroll}
               onChange={(ids) => { setOrder((current) => current && { ...current, ids }); }} />
           ) : (
             <>
               <div className="mb-3 flex flex-wrap gap-2">
-                <button type="button" className={primaryButton} disabled={busy || Boolean(edit) || catalog.items.length >= maxItems}
-                  onClick={(event) => { returnFocus.current = event.currentTarget; startEdit(); }}>おともを追加</button>
-                <button type="button" className={secondaryButton} disabled={busy || Boolean(edit) || visible.length < 2}
+                <button type="button" data-otomo-editor="" className={primaryButton} disabled={busy || catalog.items.length >= maxItems}
+                  onClick={() => startEdit()}>おともを追加</button>
+                <button type="button" className={secondaryButton} disabled={busy || visible.length < 2}
                   onClick={() => {
                     setNotice(undefined);
                     const ids = visibleIds(catalog.items);
@@ -274,12 +293,10 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
                     heading.current?.focus();
                   }}>並べ替える</button>
               </div>
-              {edit?.id === null && <div className="mb-3 rounded-2xl bg-[var(--surface-soft)] p-3">{editor("add")}</div>}
-              {edit?.id != null && !byId.has(edit.id) && <div className="mb-3 rounded-2xl bg-[var(--surface-soft)] p-3">{editor(edit.id)}</div>}
               <h3 className="mb-1 text-sm font-bold">表示中 <span className="text-[var(--dim)]">{visible.length}件</span></h3>
               {visible.length > 0 ? rows(visible) : <p className="py-2 text-sm text-[var(--dim)]">表示中のおともはありません。</p>}
               {hidden.length > 0 && (
-                <details className="mt-4 border-t border-[var(--border)] pt-1" open={edit?.id != null && byId.get(edit.id)?.hidden ? true : undefined}>
+                <details className="mt-4 border-t border-[var(--border)] pt-1" open={showHidden} onToggle={(event) => setShowHidden(event.currentTarget.open)}>
                   <summary className="cursor-pointer py-3 text-sm font-bold">非表示 <span className="text-[var(--dim)]">{hidden.length}件</span></summary>
                   {rows(hidden)}
                 </details>

@@ -1,7 +1,8 @@
 import { allowsOtomo } from "../../../server/src/record-companion";
 import { otomoLabel } from "../otomo/model";
-import type { RecordItem } from "../records/types";
+import type { RecordItem, UrgeItem } from "../records/types";
 import { dateKey } from "../records/dates";
+import { dailyUrgeAverage } from "../records/urgeAverage";
 import { isHoldActive } from "../calendar/holdPeriods";
 import { visibleHoldEnd, type Hold, type Session } from "../support/model";
 
@@ -18,6 +19,24 @@ export function graphRange(today: string, days: RangeDays): Range {
 }
 
 export const inRange = (time: number, { start, end }: Range) => time >= start && time < end;
+
+export function dailyUrgePoints(urges: readonly UrgeItem[], range: Range) {
+  const byDay = new Map<string, UrgeItem[]>();
+  for (const urge of urges) {
+    const time = Date.parse(urge.occurredAt);
+    if (!inRange(time, range)) continue;
+    const day = dateKey(new Date(time));
+    const entries = byDay.get(day);
+    if (entries) entries.push(urge);
+    else byDay.set(day, [urge]);
+  }
+  return [...byDay].map(([day, entries]) => ({
+    id: day,
+    time: Date.parse(`${day}T12:00:00+09:00`),
+    value: Number(dailyUrgeAverage(entries)),
+    entries: entries.sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt)),
+  })).sort((a, b) => a.time - b.time);
+}
 
 export function ratingBreakdown(records: readonly RecordItem[], field: RatingField) {
   const counts = new Map<number, number>(ratingLevels.map((level) => [level, 0]));

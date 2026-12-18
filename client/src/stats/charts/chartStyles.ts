@@ -1,7 +1,7 @@
 import { dateKey } from "../../records/dates";
 import { dayMs } from "../reviewData";
 
-export const chartMargin = { top: 24, right: 12, bottom: 0, left: 0 };
+export const chartMargin = { top: 28, right: 12, bottom: 0, left: 0 };
 export const axisTick = { fontSize: 11, fill: "var(--dim)" };
 export const valueLabel = { fontSize: 11, fill: "var(--text)", fontWeight: 700 };
 export const tooltipStyle = {

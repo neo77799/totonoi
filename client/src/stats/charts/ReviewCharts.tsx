@@ -6,15 +6,15 @@ import { RatingReview } from "./RatingReview";
 
 const percent = (part: number, total: number) => total ? 100 * part / total : 0;
 
-export function TotonoiReview({ records, range }: { records: RecordItem[]; range: Range }) {
+export function TotonoiReview({ records, range, period }: { records: RecordItem[]; range: Range; period: string }) {
   const groups = otomoCounts(records);
   const max = Math.max(0, ...groups.map((group) => group.total));
   const otomoTotal = groups.reduce((total, group) => total + group.total, 0);
   const otomoEntered = groups.reduce((total, group) => total + (group.entered ? group.total : 0), 0);
   return (
     <section aria-label="ととのいの振り返り" className="mt-4 grid gap-4">
-      <RatingReview records={records} range={range} />
-      <ChartCard title="おとも別の記録" description={`おともを入力 ${otomoEntered}件 / 対象 ${otomoTotal}件`}
+      <RatingReview records={records} range={range} period={period} />
+      <ChartCard title="おとも別の記録" description={`${period}・おともを入力 ${otomoEntered}件 / 対象 ${otomoTotal}件`}
         table={groups.length ? { columns: ["おとも（記録時の名前）", "回数", "量の入力", "気持ちよさの入力"], rows: groups.map((group) => [
           [...group.labels].map(([label, count]) => group.labels.size > 1 ? `${label}（${count}回）` : label).join("、"),
           group.total, group.amountCount, group.pleasureCount,
@@ -57,7 +57,7 @@ function holdDuration(milliseconds: number) {
   return `${days ? `${days}日` : ""}${hours ? `${hours}時間` : ""}${!days && minutes ? `${minutes}分` : ""}`;
 }
 
-export function SupportReview({ support, range, now }: { support: SupportData; range: Range; now: number }) {
+export function SupportReview({ support, range, now, period }: { support: SupportData; range: Range; now: number; period: string }) {
   const periods = holdRows(support.holds, range, now);
   const sessions = sessionRows(support.sessions, range);
   const achieved = periods.filter((period) => period.status === "achieved").length;
@@ -72,7 +72,7 @@ export function SupportReview({ support, range, now }: { support: SupportData; r
   return (
     <section aria-label="おあずけと計測" className="mt-4 grid gap-4">
       <ChartCard title="おあずけの結果と継続時間"
-        description={settled ? `達成率 ${Math.round(percent(achieved, settled))}%（達成 ${achieved} / 達成・失敗 ${settled}件）` : "達成・失敗がまだありません。"}
+        description={`${period}・${settled ? `達成率 ${Math.round(percent(achieved, settled))}%（達成 ${achieved} / 達成・失敗 ${settled}件）` : "達成・失敗がまだありません。"}`}
         table={periods.length ? { columns: ["開始日時", "結果", "継続時間"], rows: periods.map((period) => [
           formatSupportDate(period.startedAt), statusLabels[period.status], holdDuration(period.duration),
         ]) } : undefined}>
@@ -101,7 +101,7 @@ export function SupportReview({ support, range, now }: { support: SupportData; r
           </>
         ) : <p className="py-5 text-sm text-[var(--dim)]">この期間におあずけはありません。</p>}
       </ChartCard>
-      <ChartCard title="計測とクールダウンの内訳" description={`保存した計測 ${sessions.length}件（計測のみ ${sessions.filter((session) => !session.recorded).length}件）`}
+      <ChartCard title="計測とクールダウンの内訳" description={`${period}・保存した計測 ${sessions.length}件（計測のみ ${sessions.filter((session) => !session.recorded).length}件）`}
         table={sessions.length ? { columns: ["終了日時", "保存方法", "全体", "クールダウン"], rows: sessions.map((session) => [
           formatSupportDate(session.time), session.recorded ? "ととのい" : "計測のみ", duration(session.elapsed), duration(session.cooldown),
         ]) } : undefined}>

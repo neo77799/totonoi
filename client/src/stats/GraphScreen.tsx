@@ -23,6 +23,7 @@ const categories = {
 };
 type Category = keyof typeof categories;
 const ranges = [7, 30, 90, "all"] as const;
+const rangeLabel = (days: RangeDays) => days === "all" ? "全期間" : `直近${days}日`;
 
 export function GraphScreen({ records, urges, weights, today, stats, support, counseling, serverNow, onRetrySupport, onRetryCounseling }: Source & {
   support?: SupportData;
@@ -34,6 +35,7 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
   const [category, setCategory] = useState<Category>("rhythm");
   const [days, setDays] = useState<RangeDays>(30);
   const range = graphRange(today, days);
+  const period = rangeLabel(days);
   const now = serverNow ?? Date.now();
   return (
     <div className="mt-4 min-w-0" aria-label="グラフ">
@@ -56,7 +58,7 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
                 const next = event.target.value;
                 setDays(ranges.find((range) => String(range) === next) ?? 30);
               }} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">
-                {ranges.map((range) => <option key={range} value={range}>{range === "all" ? "すべて" : `直近${range}日`}</option>)}
+                {ranges.map((range) => <option key={range} value={range}>{rangeLabel(range)}</option>)}
               </select>
             </label>
             {Number.isFinite(range.start) && (
@@ -65,12 +67,12 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
           </div>
         )}
       </section>
-      {category === "review" && <TotonoiReview records={records.filter((record) => inRange(Date.parse(record.occurredAt), range))} range={range} />}
+      {category === "review" && <TotonoiReview records={records.filter((record) => inRange(Date.parse(record.occurredAt), range))} range={range} period={period} />}
       {category === "support" && (support
-        ? <SupportReview support={support} range={range} now={now} />
+        ? <SupportReview support={support} range={range} now={now} period={period} />
         : <GraphStatus onRetry={onRetrySupport} />)}
       {category === "counseling" && (counseling
-        ? <CounselingReview entries={counseling} range={range} />
+        ? <CounselingReview entries={counseling} range={range} period={period} />
         : <GraphStatus onRetry={onRetryCounseling} />)}
       {category === "rhythm" && <RhythmReview records={records} urges={urges} weights={weights} today={today} stats={stats} />}
     </div>
@@ -87,14 +89,14 @@ function GraphStatus({ onRetry }: { onRetry?: () => void }) {
 }
 
 function RhythmReview({ records, urges, weights, today, stats }: Source) {
-  const { monthChart, urgeChart, weightChart } = useChartData(records, urges, weights, today);
+  const { monthChart, weightChart } = useChartData(records, urges, weights, today);
   return (
     <>
       <div className="mt-4"><WeightChart weightChart={weightChart} /></div>
-      <StatsSummary stats={stats} />
+      <StatsSummary stats={stats} monthUrges={monthChart.at(-1)?.urgeCount ?? 0} />
       <section aria-label="回数・ほてほてのグラフ" className="mt-4 space-y-4">
         <RhythmCharts monthChart={monthChart} gaps={stats.gaps} />
-        <UrgeCharts urgeChart={urgeChart} stats={stats} />
+        <UrgeCharts urges={urges} today={today} stats={stats} />
       </section>
     </>
   );

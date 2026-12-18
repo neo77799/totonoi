@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { dateKey, fmtShortDate, pad } from "../records/dates";
+import { dateKey, pad } from "../records/dates";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 
 export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: WeightItem[], today: string) {
@@ -24,15 +24,6 @@ export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: 
     return out;
   }, [records, urges, today]);
 
-  const urgeChart = useMemo(
-    () =>
-      urges.slice(-20).map((u) => ({
-        label: fmtShortDate(dateKey(new Date(u.occurredAt))),
-        level: u.level,
-      })),
-    [urges],
-  );
-
   const weightChart = useMemo(
     () => weights.map(({ date, kg }) => ({ date, timestamp: Date.parse(date), kg }))
       .filter(({ timestamp, kg }) => Number.isFinite(timestamp) && Number.isFinite(kg))
@@ -40,7 +31,7 @@ export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: 
     [weights],
   );
 
-  return { monthChart, urgeChart, weightChart };
+  return { monthChart, weightChart };
 }
 
 export type ChartData = ReturnType<typeof useChartData>;

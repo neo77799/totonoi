@@ -40,6 +40,7 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
   return (
     <ChartCard
       title="体重の推移"
+      description="全期間"
       table={weightChart.length > 0 ? {
         columns: ["記録日", "体重（kg）"],
         rows: weightChart.map(({ date, kg }) => [date, kg]),
