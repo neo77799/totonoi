@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const profileOptions = {
-  shortcut: { record: "記録", weight: "体重", hold: "おあずけ", support: "ととのいサポート" },
   tone: { usual: "いつもどおり", gentle: "やさしめ", playful: "少しおちゃめ" },
   checkIn: { auto: "最初にホームを開いたとき", manual: "自分で開いたときだけ" },
   rest: { together: "一緒に待ってて", quiet: "そっとしておいて" },
@@ -10,7 +9,6 @@ export const profileOptions = {
 } as const;
 
 export const profileQuestions = {
-  shortcut: "まず、どこから使ってみたい？",
   tone: "どんなふうに声をかけてほしい？",
   checkIn: "毎日の相談は、いつ聞こうか？",
   rest: "ひと息つくとき、一緒に待っててほしい？ そっとしておいてほしい？",
@@ -24,7 +22,6 @@ export const nicknameLimit = 16;
 const profileSchema = z.object({
   nickname: z.string().trim().refine((name) => nicknameLength(name) <= nicknameLimit),
   introduced: z.boolean(),
-  shortcut: z.enum(["record", "weight", "hold", "support"]),
   tone: z.enum(["usual", "gentle", "playful"]),
   checkIn: z.enum(["auto", "manual"]),
   rest: z.enum(["together", "quiet"]),

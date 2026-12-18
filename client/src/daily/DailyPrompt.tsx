@@ -23,7 +23,7 @@ const stepNumbers = { intention: 1, urge: 2, weight: 3, review: 3 } satisfies Re
 const urgeLevels = [1, 2, 3, 4, 5];
 
 export function DailyPrompt({
-  consultationDate, weightsByDate, busy, error, onSubmit, onSkip, onClose, onHide, getNow = Date.now, visible = true,
+  consultationDate, weightsByDate, busy, error, onSubmit, onSkip, onClose, getNow = Date.now, visible = true,
 }: {
   consultationDate: string;
   weightsByDate: ReadonlyMap<string, number>;
@@ -32,7 +32,6 @@ export function DailyPrompt({
   onSubmit: (answers: DailyAnswers) => void;
   onSkip: () => void;
   onClose: () => void;
-  onHide: () => void;
   getNow?: () => number;
   visible?: boolean;
 }) {
@@ -127,12 +126,9 @@ export function DailyPrompt({
       className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[28px] bg-[var(--surface)] p-0 text-[var(--text)] backdrop:bg-black/35 sm:inset-0 sm:m-auto sm:max-w-md sm:rounded-[28px]"
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold text-[var(--dim)]">{fmtShortDate(consultationDate)}の相談</p>
-            <h2 id={title} className="text-lg font-bold">ととまると、今日のこと</h2>
-          </div>
-          <button type="button" className={secondaryButton} onClick={onHide}>画面をかくす</button>
+        <header className="mb-4">
+          <p className="text-xs font-bold text-[var(--dim)]">{fmtShortDate(consultationDate)}の相談</p>
+          <h2 id={title} className="text-lg font-bold">ととまると、今日のこと</h2>
         </header>
         <Guide mood={step === "review" ? "happy" : "normal"}>
           <p className="text-xs text-[var(--dim)]" aria-label={step === "review" ? "最終確認" : `質問 ${stepNumbers[step]} / 3`}>

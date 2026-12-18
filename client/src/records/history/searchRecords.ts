@@ -96,5 +96,6 @@ export function historyOtomoOptions(records: readonly HistoryRecord[], items: re
 
 export function historyRecordLabel(row: HistoryRecord) {
   const category = row.shopCategory ? SHOP_CATEGORY_LABELS[row.shopCategory] : "";
-  return [COMPANION_FILTERS[row.companion], category].filter(Boolean).join(" ・ ");
+  const estimate = row.record.estimatedMinutes == null ? "" : `目安 ${row.record.estimatedMinutes}分`;
+  return [COMPANION_FILTERS[row.companion], category, estimate].filter(Boolean).join(" ・ ");
 }

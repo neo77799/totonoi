@@ -3,6 +3,7 @@ import type { OtomoItem } from "../otomo/model";
 import { useOtomo } from "../otomo/OtomoProvider";
 import type { Mode } from "../records/types";
 import { field, primaryButton, secondaryButton } from "../support/model";
+import { SupportConfirm } from "../support/SupportConfirm";
 import { OtomoOrderEditor } from "./OtomoOrderEditor";
 
 type NameDraft = { id: string | null; original: string; name: string; revision: number };
@@ -31,6 +32,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
   const [order, setOrder] = useState<OrderDraft>();
   const [notice, setNotice] = useState<Notice>();
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [deleting, setDeleting] = useState<OtomoItem>();
   const [showHidden, setShowHidden] = useState(false);
   const dirty = Boolean(edit && edit.name.trim() !== edit.original || order && hasMoved(order));
   const visible = catalog.items.filter(({ hidden }) => !hidden);
@@ -80,7 +82,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
   }
 
   function trapKeyboard(event: KeyboardEvent<HTMLElement>) {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || deleting) return;
     if (event.key === "Escape") {
       event.preventDefault();
       if (confirmLeave) continueEditing();
@@ -100,13 +102,13 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
     }
   }
 
-  async function save(items: OtomoItem[], revision: number, target: string, afterSave: () => void) {
+  async function save(change: () => Promise<void>, target: string, afterSave: () => void) {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
     setNotice(undefined);
     try {
-      await catalog.save(items, revision);
+      await change();
       afterSave();
     } catch (cause) {
       const text = cause instanceof Error ? cause.message : "保存できませんでした。もう一度お試しください。";
@@ -180,7 +182,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
     const items = edit.id == null
       ? [...catalog.items, { id: crypto.randomUUID(), name, hidden: false, reaction: "custom" as const }]
       : catalog.items.map((item) => item.id === edit.id ? { ...item, name } : item);
-    void save(items, edit.revision, target, () => {
+    void save(() => catalog.save(items, edit.revision), target, () => {
       finishEdit();
       setNotice({ target: "screen", text: edit.id == null ? `「${name}」を追加しました。` : "名前を保存しました。" });
     });
@@ -189,10 +191,19 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
   function toggleVisibility(item: OtomoItem) {
     if (!edit || dirty) return;
     const next = catalog.items.map((entry) => entry.id === item.id ? { ...entry, hidden: !entry.hidden } : entry);
-    void save(next, edit.revision, item.id, () => {
+    void save(() => catalog.save(next, edit.revision), item.id, () => {
       if (item.hidden) setShowHidden(true);
       finishEdit();
       setNotice({ target: "screen", text: `「${item.name}」を${item.hidden ? "再表示しました" : "非表示にしました"}。` });
+    });
+  }
+
+  function deleteItem(item: OtomoItem) {
+    if (!edit) return;
+    void save(() => catalog.remove(item.id, edit.revision), item.id, () => {
+      setDeleting(undefined);
+      finishEdit();
+      setNotice({ target: "screen", text: `「${item.name}」を削除しました。` });
     });
   }
 
@@ -209,7 +220,7 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
     // Hidden entries keep their slots so they can be restored to the same place.
     const ordered = visibleItems.values();
     const items = catalog.items.map((item) => item.hidden ? item : ordered.next().value ?? item);
-    void save(items, order.revision, "order", () => {
+    void save(() => catalog.save(items, order.revision), "order", () => {
       setOrder(undefined);
       setNotice({ target: "screen", text: "順番を保存しました。" });
       heading.current?.focus();
@@ -228,11 +239,14 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
         </label>
         <button type="submit" className={primaryButton} disabled={busy || !edit.name.trim() || edit.name.trim() === edit.original}>保存</button>
         {announce(target)}
-        {item && <div className="mt-4 border-t border-[var(--border)] pt-2">
+        {item && <div className="mt-4 flex flex-wrap gap-x-2 border-t border-[var(--border)] pt-2">
           <button type="button" aria-label={`${item.name}を${item.hidden ? "再表示" : "非表示"}`} disabled={busy || dirty}
             className="min-h-11 rounded-2xl px-3 text-sm font-bold text-[var(--dim)] disabled:opacity-50"
             onClick={() => toggleVisibility(item)}>{item.hidden ? "再表示する" : "非表示にする"}</button>
-          {dirty && <p className="text-xs text-[var(--dim)]">名前を保存してから表示設定を変更できます。</p>}
+          <button type="button" disabled={busy || dirty}
+            className="min-h-11 rounded-2xl px-3 text-sm font-bold text-[var(--accent-deep)] disabled:opacity-50"
+            onClick={() => { setNotice(undefined); setDeleting(item); }}>おともを削除</button>
+          {dirty && <p className="w-full text-xs text-[var(--dim)]">名前の編集を終えてから表示設定や削除を行えます。</p>}
         </div>}
       </form>
     );
@@ -317,6 +331,11 @@ export function OtomoSettings({ mode, onBack }: { mode: Mode; onBack: () => void
             </div>
           </footer>
         )}
+        {deleting && <SupportConfirm title={`「${deleting.name}」を削除しますか？`} label="おともを削除"
+          busy={busy} error={notice?.error ? notice.text : undefined}
+          onCancel={() => setDeleting(undefined)} onConfirm={() => deleteItem(deleting)}>
+          過去の記録には保存したときの名前が残ります。保存済みプランでは、おともの選択が解除されます。
+        </SupportConfirm>}
       </section>
     </div>
   );

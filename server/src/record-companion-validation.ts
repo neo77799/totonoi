@@ -5,6 +5,7 @@ const shortText = z.string().trim().max(100).nullable().optional();
 
 export const companionKindField = z.enum(COMPANION_KINDS).nullable().optional();
 export const shopDetailsSchema = z.object({
+  shopId: z.string().uuid().nullable().optional(),
   category: z.enum(SHOP_CATEGORIES).nullable().optional(),
   name: shortText,
   area: shortText,

@@ -4,6 +4,7 @@ import * as schema from "../schema";
 import type { database, SupportDatabase } from "../support/database";
 import { TEST_PRESET_IDS, type TestPresetId } from "./presets";
 import { seedScenario } from "./scenarios";
+import { sampleShopVisits, seedTestShops } from "./shops";
 
 /* ---------- 検証データのサンプル ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -21,18 +22,19 @@ type Sample = {
   amount: number | null;
   pleasure: number | null;
   memo?: string;
+  shopDetails?: (typeof sampleShopVisits)[number];
 };
 const SAMPLE_RECORDS: Sample[] = [
   { offset: -46, time: "23:10", method: "おてて", partner: "self", amount: 3, pleasure: 4 },
   { offset: -43, time: "22:40", method: "おもちゃ", partner: "self", amount: 4, pleasure: 5 },
   { offset: -40, time: "23:30", method: "おてて", partner: "self", amount: 3, pleasure: 3 },
-  { offset: -36, time: "21:15", method: "なかよし", partner: "partner", amount: 5, pleasure: 5, memo: "サンプル記録" },
+  { offset: -36, time: "21:15", method: "なかよし", partner: "partner", amount: 5, pleasure: 5, memo: "サンプル記録", shopDetails: sampleShopVisits[0] },
   { offset: -33, time: "23:05", method: "おてて", partner: "self", amount: 2, pleasure: 3 },
   { offset: -29, time: "22:50", method: "おもちゃ", partner: "self", amount: 4, pleasure: 4 },
   { offset: -26, time: "23:20", method: "おてて", partner: "self", amount: 3, pleasure: 4 },
   { offset: -22, time: "08:05", method: "ゆめの中で", partner: "self", amount: null, pleasure: null },
   { offset: -19, time: "23:40", method: "おてて", partner: "self", amount: 4, pleasure: 5 },
-  { offset: -16, time: "22:30", method: "なかよし", partner: "partner", amount: 4, pleasure: 5 },
+  { offset: -16, time: "22:30", method: "なかよし", partner: "partner", amount: 4, pleasure: 5, shopDetails: sampleShopVisits[1] },
   { offset: -13, time: "23:15", method: "おてて", partner: "self", amount: 3, pleasure: 3 },
   { offset: -10, time: "21:45", method: "おもちゃ", partner: "self", amount: 5, pleasure: 5 },
   { offset: -10, time: "23:55", method: "おてて", partner: "self", amount: 2, pleasure: 3 },
@@ -71,8 +73,10 @@ const SAMPLE_URGES: { offset: number; time: string; level: number }[] = [
 
 const recordFlag = "test_seeded";
 const urgeFlag = "test_urges_seeded";
+const shopFlag = "test_shop_book_seeded";
 const testPresetKey = "test_preset";
-const seedFlags = [recordFlag, urgeFlag].map((key) => ({ key, value: "1" }));
+const seedKeys = [recordFlag, urgeFlag, shopFlag];
+const seedFlags = seedKeys.map((key) => ({ key, value: "1" }));
 
 async function seedTestRecords(db: SupportDatabase, today: string) {
   for (const s of SAMPLE_RECORDS) {
@@ -81,6 +85,8 @@ async function seedTestRecords(db: SupportDatabase, today: string) {
       occurredAt: new Date(`${shiftKey(today, s.offset)}T${s.time}:00+09:00`),
       method: s.method,
       partner: s.partner,
+      companionKind: s.shopDetails ? "shop" : null,
+      shopDetails: s.shopDetails,
       amount: s.amount,
       pleasure: s.pleasure,
       memo: s.memo ?? null,
@@ -109,6 +115,7 @@ async function seedMissingTestData(tx: SupportDatabase) {
   const today = jstCalendarDay(Date.now());
   if (created.some(({ key }) => key === recordFlag)) await seedTestRecords(tx, today);
   if (created.some(({ key }) => key === urgeFlag)) await seedTestUrges(tx, today);
+  if (created.some(({ key }) => key === shopFlag)) await seedTestShops(tx);
   return true;
 }
 
@@ -119,7 +126,7 @@ function isDatabaseBusy(error: unknown) {
 }
 
 export async function initializeTestSamples(db: ReturnType<typeof database>) {
-  const flags = await db.select({ key: schema.meta.key }).from(schema.meta).where(inArray(schema.meta.key, [recordFlag, urgeFlag]));
+  const flags = await db.select({ key: schema.meta.key }).from(schema.meta).where(inArray(schema.meta.key, seedKeys));
   if (flags.length === seedFlags.length) return false;
 
   // Two first visits can start before either has committed the seed flags.
@@ -142,6 +149,7 @@ export async function readTestPreset(db: SupportDatabase): Promise<TestPresetId>
 
 export async function restoreTestSamples(tx: SupportDatabase, preset: TestPresetId) {
   const now = Date.now();
+  await seedTestShops(tx);
   if (preset === "standard" || preset === "history") {
     const today = jstCalendarDay(now);
     await seedTestRecords(tx, today);

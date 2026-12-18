@@ -1,6 +1,6 @@
 import { z } from "@hatch/space-sdk";
 import { otomoId, rank } from "../action-fields";
-import { companionKindField } from "../record-companion-validation";
+import { companionKindField, shopDetailsField } from "../record-companion-validation";
 import { INSPIRATIONS } from "../record-inspiration";
 
 export const planSetup = z.object({
@@ -17,6 +17,7 @@ export const checkIn = z.object({
 });
 export const sessionSetup = planSetup.extend({
   planName: z.string().trim().min(1).max(60).nullable(),
+  shopDetails: shopDetailsField,
   ...checkIn.shape,
 });
 

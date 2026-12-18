@@ -1,37 +1,37 @@
-import type { CounselingHandoff } from "../counseling/recommendation";
 import type { RecordItem } from "../records/types";
+import { useOtomo } from "../otomo/OtomoProvider";
+import { currentOtomo } from "../otomo/model";
 import { AskTotomaru } from "./AskTotomaru";
-import type { checkIn } from "./checkIn";
 import type { Dialogue } from "./dialogue";
+import { timingLabels, type Timing } from "./drafts";
 import { Guide } from "./Guide";
-import { card, field, primaryButton, secondaryButton, type Setup } from "./model";
+import { card, field, primaryButton, secondaryButton, setupSummary, type Setup } from "./model";
 import { PlanAnswers } from "./PlanAnswers";
-import type { Preferences, Step } from "./surveyFlow";
+import { SupportConfirm } from "./SupportConfirm";
+import { paceLabels, type Preferences, type Step } from "./surveyFlow";
 
 export function PlanReview({
-  setup, preferences, planId, records, counselingInput, greeting, reviewGuidance, reviewReply, active, holdCountdown,
-  holdGuidance, paused, pending, busy, naming, planName, deleting, reviewStep, applySuggestion,
+  setup, preferences, planId, records, guidance, holdCountdown, paused, pending, timing,
+  busy, naming, planName, deleting, error, reviewStep, applySuggestion, onResume,
   onNamePlan, onPlanName, onSavePlan, onCancelDelete, onDeletePlan, onAskDelete, onStartSession, onBack,
 }: {
   setup: Setup;
   preferences: Preferences;
   planId?: string;
   records?: readonly RecordItem[];
-  counselingInput?: Pick<CounselingHandoff, "urge" | "rechecked">;
-  greeting?: ReturnType<typeof checkIn>;
-  reviewGuidance?: Dialogue;
-  reviewReply?: Dialogue;
-  active: boolean;
+  guidance?: Dialogue;
   holdCountdown: string;
-  holdGuidance?: Dialogue;
   paused: boolean;
   pending: boolean;
+  timing: Timing | null;
   busy: boolean;
   naming: boolean;
   planName: string;
   deleting: boolean;
-  reviewStep: (step: Step, single?: boolean) => void;
+  error: string;
+  reviewStep: (step: Step) => void;
   applySuggestion: (patch: Partial<Setup>) => void;
+  onResume: () => void;
   onNamePlan: () => void;
   onPlanName: (value: string) => void;
   onSavePlan: () => void;
@@ -41,69 +41,74 @@ export function PlanReview({
   onStartSession: () => void;
   onBack: () => void;
 }) {
+  const { items } = useOtomo();
+  const otomo = currentOtomo(setup, items);
+  const summary = setupSummary(otomo ? { ...setup, otomoLabel: otomo.name } : setup).replaceAll(" × ", "・");
+  const pace = [preferences.pace && paceLabels[preferences.pace], preferences.minutes && `${preferences.minutes}分くらい`]
+    .filter(Boolean).join("・");
+  const levels = [setup.energy != null && `カチカチ度 ${setup.energy}`, setup.urge != null && `ほてほて度 ${setup.urge}`]
+    .filter(Boolean).join("・");
+  const needsTiming = setup.partner === "partner" && !timing;
+  const manualTiming = setup.partner === "partner" && (timing === "estimate" || timing === "none");
+  const startLabel = paused ? "相談を再開" : needsTiming ? "時間の残し方を選ぶ"
+    : timing === "estimate" && manualTiming ? "あとで記録" : manualTiming ? "記録へ進む" : "計測をはじめる";
+  const line = guidance?.text.match(/^.*?[。！？]/)?.[0] || guidance?.text || "準備ができたら始めようか。";
+
   return (
-    <section className={card}>
-      <Guide mood={active ? holdGuidance?.mood : paused ? "normal" : reviewReply?.mood || reviewGuidance?.mood || greeting?.mood || "happy"}>
-        {active ? <p className="mb-1">おあずけはあと{holdCountdown}。{holdGuidance && " " + holdGuidance.text}</p>
-          : <>
-              {planId && greeting?.text && <p className="mb-1">{greeting.text}</p>}
-              {(reviewGuidance || reviewReply?.text) && <p className="mb-1">{[reviewReply?.text, reviewGuidance?.text].filter(Boolean).join(" ")}</p>}
-            </>}
-        <p className="font-bold">{active ? "今日はプランだけ準備しておこうか。"
-          : paused ? "ひと息ついて、準備できたらまた教えてね。" : "今日のプラン、こんな感じだね。じゃあ、始めようか〜"}</p>
-      </Guide>
-      <div className="my-4">
-        {setup.planName && <h2 className="text-lg font-bold">{setup.planName}</h2>}
-        {counselingInput && (
-          <p className="mb-2 text-sm text-[var(--dim)]">
-            相談をもとに今回のプランに仮設定しました。
-            {setup.urge != null && setup.urge === counselingInput.urge && ` ほてほて度は${counselingInput.rechecked ? "休憩・準備のあとの" : "相談時の"}回答です。`}
-          </p>
+    <section className={`mx-auto max-w-lg ${card}`}>
+      <header className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">今回のプラン</h2>
+        <button type="button" className={secondaryButton} onClick={onBack}>戻る</button>
+      </header>
+      <Guide compact mood={guidance?.mood}>{line}</Guide>
+      <div className="my-3 grid gap-1 border-y border-[var(--border)] py-3 text-sm">
+        {setup.planName && <p className="text-[var(--dim)]">{setup.planName}</p>}
+        <p className="break-words text-base font-bold">{summary || "気軽にはじめる"}</p>
+        {setup.partner === "partner" && setup.companionKind === "shop" && setup.shopDetails?.name && (
+          <p className="break-words">{setup.shopDetails.name}</p>
         )}
-        <PlanAnswers setup={setup} preferences={preferences} onEdit={reviewStep} />
-        <div className="mt-3 empty:hidden">
-          <AskTotomaru target="review" setup={setup} preferences={preferences} records={records}
-            disabled={busy} onApply={applySuggestion} />
-        </div>
+        {pace && <p>{pace}</p>}
+        {levels && <p className="text-[var(--dim)]">{levels}</p>}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={secondaryButton}
-          onClick={() => reviewStep("mood", false)}>答え直す</button>
-        {planId && (
-          <button type="button" className={secondaryButton}
-            onClick={() => reviewStep("energy", false)}>いまの状態を入力</button>
-        )}
-        <button type="button" className={secondaryButton}
-          onClick={onNamePlan}>このプランを保存</button>
+      {setup.partner === "partner" && timing && (
+        <button type="button" className="mb-2 min-h-11 text-left text-sm font-bold underline underline-offset-4"
+          onClick={() => reviewStep("timing")}>今回の時間の記録 · {timingLabels[timing]}</button>
+      )}
+      {holdCountdown && <p className="mb-2 text-sm" role="status">おあずけはあと{holdCountdown}。期間中は準備だけできるよ。</p>}
+      {pending && !manualTiming && <p className="mb-2 text-sm">先に前の計測を確認してください。</p>}
+      <button type="button" className={`w-full ${primaryButton}`}
+        disabled={busy || (!paused && !needsTiming && (!!holdCountdown || (pending && !manualTiming)))}
+        onClick={paused ? onResume : needsTiming ? () => reviewStep(setup.companionKind === "shop" && !setup.shopDetails ? "shop" : "timing") : onStartSession}>
+        {startLabel}
+      </button>
+      <div className="mt-3 flex flex-wrap gap-x-3">
+        <button type="button" className="min-h-11 text-sm font-bold underline underline-offset-4" onClick={onNamePlan}>
+          プランを保存
+        </button>
+        {planId && <button type="button" className="min-h-11 text-sm text-[var(--dim)] underline underline-offset-4" onClick={onAskDelete}>
+          プランを削除
+        </button>}
       </div>
       {naming && (
-        <div className="mt-4 grid gap-2">
+        <form className="mb-3 grid gap-2 border-y border-[var(--border)] py-3" onSubmit={(event) => { event.preventDefault(); onSavePlan(); }}>
           <label className="text-sm font-bold">
             プラン名
-            <input className={"mt-1 " + field} value={planName} maxLength={60} onChange={(event) => onPlanName(event.target.value)} />
+            <input autoFocus className={`mt-1 ${field}`} value={planName} maxLength={60} onChange={(event) => onPlanName(event.target.value)} />
           </label>
-          <button type="button" className={secondaryButton} disabled={busy || !planName.trim()}
-            onClick={onSavePlan}>プランを保存する</button>
-        </div>
+          <button type="submit" className={secondaryButton} disabled={busy || !planName.trim()}>保存する</button>
+        </form>
       )}
-      {pending && <p className="mt-4 text-sm font-bold">先に前の計測を確認してください。</p>}
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">プランを編集</summary>
+        <PlanAnswers setup={setup} preferences={preferences} onEdit={reviewStep} />
+        <AskTotomaru target="review" setup={setup} preferences={preferences} records={records} disabled={busy} onApply={applySuggestion} />
+      </details>
       {planId && deleting && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <p className="w-full text-sm">保存したプランを削除しますか？ 過去の計測は残ります。</p>
-          <button type="button" className={secondaryButton} onClick={onCancelDelete}>やめる</button>
-          <button type="button" className={primaryButton} disabled={busy}
-            onClick={onDeletePlan}>
-            プランを削除する
-          </button>
-        </div>
+        <SupportConfirm title={`「${setup.planName}」を削除しますか？`} label="プランを削除"
+          error={error} busy={busy} onCancel={onCancelDelete} onConfirm={onDeletePlan}>
+          過去の記録と計測は残ります。
+        </SupportConfirm>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {paused && <button type="button" className={primaryButton} onClick={() => reviewStep("mood", false)}>相談を再開する</button>}
-        {!paused && !active && <button type="button" className={primaryButton} disabled={busy || pending}
-          onClick={onStartSession}>スタート</button>}
-        <button type="button" className={secondaryButton} onClick={onBack}>戻る</button>
-        {planId && !deleting && <button type="button" className="text-sm text-[var(--dim)] underline" onClick={onAskDelete}>プランを削除</button>}
-      </div>
     </section>
   );
 }

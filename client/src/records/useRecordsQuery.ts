@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { shopBookQueryKey } from "../shop/ShopBookProvider";
 import type { Mode } from "./types";
 
 export function useRecordsQuery(dataset: Mode) {
@@ -20,7 +21,7 @@ export function useRecordsQuery(dataset: Mode) {
     api
       .seedTestData({})
       .then(({ seeded }) => {
-        if (seeded) invalidate();
+        if (seeded) return Promise.all([invalidate(), queryClient.invalidateQueries({ queryKey: shopBookQueryKey("test") })]);
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps

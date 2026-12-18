@@ -3,15 +3,15 @@ import { Guide } from "../support/Guide";
 import { field as inputStyle, primaryButton, secondaryButton } from "../support/model";
 import { address, nicknameLength, nicknameLimit, profileOptions, profileQuestions, restQuestions, type ChoiceField, type Profile } from "./model";
 
-const setupSteps = ["nickname", "shortcut", "tone", "checkIn"] as const;
+const setupSteps = ["nickname", "tone", "checkIn"] as const;
 const profileSteps = [...setupSteps, ...restQuestions] as const;
 const profileGroups = [
   { title: "呼び方・声かけ", fields: ["nickname", "tone"] },
-  { title: "ホーム・今日の相談", fields: ["shortcut", "checkIn"] },
+  { title: "今日の相談", fields: ["checkIn"] },
   { title: "休憩・サポート", fields: restQuestions },
 ] as const;
 const settingsLabels = {
-  shortcut: "ホームの近道", tone: "声かけ", checkIn: "毎日の相談",
+  tone: "声かけ", checkIn: "毎日の相談",
   rest: "休憩中の声かけ", pace: "ふだんのペース", otomo: "おともの提案",
 };
 
@@ -86,7 +86,7 @@ export function ProfileSetup({ profile, onSave, onClose }: {
             onClick={() => choose(step, value)}>{label}</button>
         )) : (
           <button type="button" className={primaryButton} onClick={() => onSave({
-            nickname: draft.nickname, shortcut: draft.shortcut, tone: draft.tone, checkIn: draft.checkIn, introduced: true,
+            nickname: draft.nickname, tone: draft.tone, checkIn: draft.checkIn, introduced: true,
           })}>保存してはじめる</button>
         )}
         {step && <button type="button" className={secondaryButton} onClick={skip}>答えずに進む</button>}
