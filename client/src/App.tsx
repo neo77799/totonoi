@@ -31,10 +31,8 @@ import { useRecordData } from "./records/useRecordData";
 import { useRecordMutations } from "./records/useRecordMutations";
 import { useRecordSheets } from "./records/useRecordSheets";
 import { useRecordsQuery } from "./records/useRecordsQuery";
-import { PrivacyOverlay } from "./settings/PrivacyOverlay";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { useAppearance } from "./settings/useAppearance";
-import { usePrivacy } from "./settings/usePrivacy";
 import { useTestPresetReset } from "./settings/useTestPresetReset";
 import { GraphScreen } from "./stats/GraphScreen";
 import { RestEntry } from "./support/rest/RestEntry";
@@ -76,7 +74,6 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const settingsButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [testPresetRevision, setTestPresetRevision] = useState(0);
-  const { hideOnOpen, hidden, setHidden, changeHideOnOpen } = usePrivacy();
   const { toast, showToast, dismissToast } = useToast();
   const support = useSupport(effectiveMode, true);
   const counseling = useCounseling(effectiveMode, tab === "graph");
@@ -86,15 +83,11 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const { confirm, message: holdMessage, answer, dismiss } = useHoldConfirmation();
 
   useEffect(() => {
-    if (hidden) dismiss();
-  }, [hidden, dismiss]);
-
-  useEffect(() => {
-    if (hidden || holdMessage) {
+    if (holdMessage) {
       setRest(undefined);
       setProfileOpen(false);
     }
-  }, [hidden, holdMessage]);
+  }, [holdMessage]);
 
   const today = dateKey(new Date());
   const { monthCursor, selected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
@@ -151,7 +144,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   };
 
   const ready = query.data;
-  const homeVisible = tab === "home" && !!ready && !hidden;
+  const homeVisible = tab === "home" && !!ready;
   const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !profileOpen && !dayOpen &&
     !sheet && !urgeSheet && !weightSheetOpen && !historyOpen;
   const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, manual: profile.checkIn === "manual", invalidateRecords: invalidate,
@@ -166,7 +159,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
     <ShopBookProvider mode={effectiveMode}>
     <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <div inert={hidden || holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
+      <div inert={holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -180,7 +173,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
 
         <div inert={settingsOpen}>
         <main className="mx-auto w-full max-w-2xl px-4 pb-32">
-          <AppHeader mode={effectiveMode} settingsButton={settingsButton} onHide={() => setHidden(true)} onSettings={() => {
+          <AppHeader mode={effectiveMode} settingsButton={settingsButton} onSettings={() => {
             resetTest.reset();
             setSettingsOpen(true);
           }} />
@@ -293,8 +286,6 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
             onProfile={profileSettings.update}
             onProfileSetup={() => { closeSettings(); setProfileOpen(true); }}
             onAppearance={changeAppearance}
-            hideOnOpen={hideOnOpen}
-            onHideOnOpen={changeHideOnOpen}
             resetting={resetTest.isPending}
             testPreset={query.data?.testPreset ?? "standard"}
             testResetError={resetTest.isError ? "検証データを入れ替えられませんでした。もう一度お試しください。" : ""}
@@ -316,22 +307,21 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           todayWeight={todayWeight} previousWeight={previousWeight} holds={holds} timeOffset={timeOffset}
           sheets={sheets} mutations={mutations} />
       </div>
-      {rest && !hidden && !holdMessage && (
-        <RestSheet onClose={() => setRest(undefined)} onHide={() => setHidden(true)}
+      {rest && !holdMessage && (
+        <RestSheet onClose={() => setRest(undefined)}
           question={!rest.onFinished ? nextRestQuestion(profile, daily.day) : undefined}
           onQuestionOpen={(field) => profileSettings.update({ lastRestQuestion: { field, day: daily.day } })}
           onAnswer={(field, value) => profileSettings.update({ [field]: value })}
           onFinished={rest.onFinished && (() => { setRest(undefined); rest.onFinished?.(); })}
           onRecord={rest.onFinished ? undefined : () => { setRest(undefined); recordUrgeNow(); }} />
       )}
-      {profileOpen && !hidden && !holdMessage && <ProfileSetup profile={profile}
+      {profileOpen && !holdMessage && <ProfileSetup profile={profile}
         onSave={(changes) => { profileSettings.update(changes); setProfileOpen(false); }}
         onClose={() => { profileSettings.update({ introduced: true }); setProfileOpen(false); }} />}
       {daily.claim && <DailyPrompt key={daily.claim.token} consultationDate={daily.claim.day} weightsByDate={weightByDate}
         visible={daily.dialogVisible} getNow={daily.getNow} busy={daily.busy} error={daily.error}
-        onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} onHide={() => setHidden(true)} />}
-      {hidden && <PrivacyOverlay onShow={() => setHidden(false)} />}
-      {!hidden && holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
+        onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} />}
+      {holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
     </div>
     </ShopHistoryProvider>
     </ShopBookProvider>
