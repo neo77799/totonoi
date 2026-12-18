@@ -5,6 +5,8 @@ import type { SupportDatabase } from "../support/database";
 import { DAY_MS } from "../support/holds";
 import type { PlanSetup, SessionSetup } from "../support/types";
 import type { TestPresetId } from "./presets";
+import { sampleShopVisits } from "./shops";
+import { seedHeavyUsage } from "./heavy";
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -28,12 +30,7 @@ async function seedHistory(db: SupportDatabase, now: number) {
     otomoId: i % 2 ? audio.id : comic.id, otomoLabel: i % 2 ? audio.name : comic.name,
   })));
 
-  const shops = [
-    { category: "massage", name: "サンプル店 ひだまり", area: "サンプル駅前", staffName: "みどり（例）", priceYen: 6000, durationMinutes: 60, rating: 4 },
-    { category: "mens_esthe", name: "サンプル店 こもれび", area: "サンプル駅前", staffName: "あお（例）", priceYen: 10000, durationMinutes: 90, rating: 5 },
-    { category: "massage", name: "サンプル店 ひだまり", area: "サンプル駅前", staffName: "みどり（例）", priceYen: 4500, durationMinutes: 45, rating: 3 },
-  ] as const;
-  await db.insert(schema.records).values(shops.map((shopDetails, index) => ({
+  await db.insert(schema.records).values(sampleShopVisits.map((shopDetails, index) => ({
     dataset, occurredAt: new Date(now - (5 + index * 10) * DAY_MS), partner: "partner" as const,
     companionKind: "shop" as const, shopDetails, memo: "履歴検索用のサンプル記録",
   })));
@@ -104,6 +101,9 @@ export async function seedScenario(db: SupportDatabase, preset: TestPresetId, no
       break;
     case "history":
       await seedHistory(db, now);
+      break;
+    case "heavy":
+      await seedHeavyUsage(db, now);
       break;
   }
   await skipDailyPrompt(db, now);

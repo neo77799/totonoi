@@ -128,7 +128,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
     closeWeight();
     closeSettings();
     goToToday();
-    setTab(preset === "timer" ? "support" : preset === "history" ? "calendar" : "home");
+    setTab(preset === "timer" ? "support" : preset === "history" || preset === "heavy" ? "calendar" : "home");
     const option = TEST_PRESETS.find(({ id }) => id === preset);
     if (option) showToast(`検証シナリオ「${option.label}」に切り替えました`);
   }
