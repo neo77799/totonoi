@@ -12,11 +12,13 @@ type Catalog = {
   failed: boolean;
   reload: () => Promise<{ data?: { items: OtomoItem[]; revision: number }; isError: boolean }>;
   save: (items: OtomoItem[], revision: number) => Promise<void>;
+  remove: (id: string, revision: number) => Promise<void>;
 };
 
 const Context = createContext<Catalog>({
   items: DEFAULT_OTOMO, revision: 0, loading: false, failed: false,
   reload: async () => ({ isError: false }), save: async () => {},
+  remove: async () => {},
 });
 
 export const otomoQueryKey = (mode: Mode) => ["otomo", mode] as const;
@@ -36,6 +38,12 @@ export function OtomoProvider({ mode, children }: { mode: Mode; children: ReactN
         const saved = await api.saveOtomo({ dataset: mode, items, revision });
         await queryClient.cancelQueries({ queryKey: key });
         queryClient.setQueryData(key, saved);
+      },
+      async remove(id, revision) {
+        const saved = await api.deleteOtomo({ dataset: mode, id, revision });
+        await queryClient.cancelQueries({ queryKey: key });
+        queryClient.setQueryData(key, saved);
+        await queryClient.invalidateQueries({ queryKey: ["support", mode] });
       },
     }}>
       {children}

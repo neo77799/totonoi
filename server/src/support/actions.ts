@@ -215,6 +215,7 @@ export const supportActions = {
           method: args.partner === undefined || args.partner === setup.partner ? setup.method : null,
           inspiration: setup.inspiration,
           otomoId: setup.otomoId,
+          sessionOtomoLabel: setup.otomoLabel ?? null,
           amount: args.amount,
           pleasure: args.pleasure,
           memo: args.memo,

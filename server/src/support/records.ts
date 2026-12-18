@@ -27,6 +27,7 @@ type Fields = {
   memo?: Record["memo"];
   inspiration?: Record["inspiration"];
   otomoId?: Record["otomoId"];
+  sessionOtomoLabel?: Record["otomoLabel"];
 };
 
 async function recordOtomo(db: SupportDatabase, args: Fields & { dataset: Dataset }, partner: Record["partner"], before: Record | undefined) {
@@ -38,8 +39,9 @@ async function recordOtomo(db: SupportDatabase, args: Fields & { dataset: Datase
   }
 
   const otomoId = args.otomoId === undefined ? before?.otomoId ?? null : args.otomoId;
-  const otomoLabel = otomoId == null ? null : otomoId === before?.otomoId && before.otomoLabel != null
-    ? before.otomoLabel : await getOtomoLabel(db, args.dataset, otomoId);
+  const previousLabel = otomoId === before?.otomoId ? before?.otomoLabel : undefined;
+  const otomoLabel = otomoId == null ? null : previousLabel
+    ?? await getOtomoLabel(db, args.dataset, otomoId, previousLabel === null ? null : args.sessionOtomoLabel);
   return { inspiration: otomoId != null ? null : args.inspiration, otomoId, otomoLabel };
 }
 
