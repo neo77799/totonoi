@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { FutureConfirm } from "../components/FutureConfirm";
 import type { CompanionKind, ShopDetails } from "../records/companion/model";
 import { localInputValue, toOccurredAt } from "../records/dates";
@@ -34,6 +34,7 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
   onBack: () => void;
 }) {
   const end = session.stoppedAt ?? now;
+  const saveLabel = useId();
   const total = Math.max(0, end - session.startedAt);
   const cooldown = session.cooldownMs + (session.cooldownSince != null ? Math.max(0, now - session.cooldownSince) : 0);
   const controlledTime = localInputValue(new Date(end));
@@ -90,6 +91,7 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
           <p className="text-sm text-[var(--dim)]">記録日時 {datetime ? datetime.replace("T", " ") : formatSupportDate(end)}</p>
           {future && <FutureConfirm checked={futureOk} onChange={setFutureOk} />}
           <button type="button" className={primaryButton} disabled={busy || datetime === "" || (future && !futureOk)}
+            aria-labelledby={`${saveLabel}-record`} aria-describedby={`${saveLabel}-record-description`}
             onClick={() => onSave({
               choice: "record",
               occurredAt: datetime && datetime !== controlledTime ? toOccurredAt(datetime) : new Date(end).toISOString(),
@@ -98,16 +100,19 @@ export function SessionPanel({ session, draft, now, busy, resumed, onChange, onC
               companionKind: partner === "partner" ? companionKind : null,
               shopDetails: partner === "partner" && companionKind === "shop" ? shopDetails : null,
             })}>
-            ととのいとして保存
+            <span id={`${saveLabel}-record`} className="block">ととのいとして保存</span>
+            <span id={`${saveLabel}-record-description`} className="block text-xs font-normal">計測結果に加え、カレンダーに1件記録</span>
           </button>
           <button type="button" className={secondaryButton} disabled={busy}
+            aria-labelledby={`${saveLabel}-timer`} aria-describedby={`${saveLabel}-timer-description`}
             onClick={() => onSave({ choice: "measurement" })}>
-            計測だけ残す
+            <span id={`${saveLabel}-timer`} className="block">タイマーの結果だけ保存</span>
+            <span id={`${saveLabel}-timer-description`} className="block text-xs font-normal">計測の履歴に保存。ととのい回数はそのまま</span>
           </button>
           <details open={draft.expanded} onToggle={(event) => {
             if (draft.expanded !== event.currentTarget.open) onChange({ expanded: event.currentTarget.open });
           }}>
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">詳細を追加</summary>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">ととのい記録の詳細を追加</summary>
             <div className="grid gap-3 border-t border-[var(--border)] pt-3">
               <label className="text-sm font-bold">
                 日時（日本時間）
