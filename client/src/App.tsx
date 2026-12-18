@@ -66,7 +66,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const profileSettings = useProfileSettings(effectiveMode);
   const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
-  const [openHoldOnEntry, setOpenHoldOnEntry] = useState(false);
+  const [supportEntry, setSupportEntry] = useState<"hold" | "timer">();
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -79,6 +79,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const counseling = useCounseling(effectiveMode, tab === "graph");
   const holds = support.data?.holds ?? [];
   const activeHold = holds.find((hold) => hold.status === "active");
+  const pendingTimer = support.data?.sessions.find((session) => session.state !== "saved");
   const timeOffset = support.data?.offset ?? 0;
   const { confirm, message: holdMessage, answer, dismiss } = useHoldConfirmation();
 
@@ -115,7 +116,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   function openTestPreset(preset: TestPresetId) {
     profileSettings.resetTest();
     setTestPresetRevision((revision) => revision + 1);
-    setOpenHoldOnEntry(false);
+    setSupportEntry(undefined);
     dismiss();
     clearReaction();
     resetSupportDrafts("test");
@@ -139,7 +140,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   };
 
   const openHoldDetails = () => {
-    setOpenHoldOnEntry(true);
+    setSupportEntry("hold");
     setTab("support");
   };
 
@@ -208,6 +209,8 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               onStamp={() => stamp.mutate({ dataset: effectiveMode, requestKey: crypto.randomUUID() })}
               onAddUrge={recordUrgeNow}
               onAddWeight={openWeightSheet}
+              timer={pendingTimer}
+              onOpenTimer={() => { setSupportEntry("timer"); setTab("support"); }}
               editRecord={editRecord}
               editUrge={editUrge}
             />
@@ -221,7 +224,8 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
                   ...blankForm(localInputValue(new Date())), partner: "partner", companionKind: "shop", shopDetails,
                 })}
                 onEditShopRecord={editRecord}
-                openHold={openHoldOnEntry} onOpenRest={(onFinished) => setRest({ onFinished })}
+                entry={supportEntry} onOpenRest={(onFinished) => setRest({ onFinished })}
+                onReturnHome={() => { setSupportEntry(undefined); setTab("home"); daily.enterHome(); }}
                 records={!query.data || query.isError ? undefined : records}
                 invalidate={invalidate} confirm={confirm} onHoldStarted={dismissToast} />
             ) : (
@@ -258,7 +262,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         </main>
 
         <BottomTabs tab={tab} onChange={(next) => {
-          setOpenHoldOnEntry(false);
+          setSupportEntry(undefined);
           setHistoryOpen(false);
           setTab(next);
           if (next === "home") daily.enterHome();

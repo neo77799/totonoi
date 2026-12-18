@@ -30,13 +30,13 @@ import type { ConfirmHoldImpact } from "./useHoldConfirmation";
 import { useClock } from "./useSupport";
 import { UntimedRecord } from "./UntimedRecord";
 
-type View = "home" | "hold" | "plans" | "survey" | "review" | "session" | "counseling" | "untimed" | "shops";
+type View = "home" | "hold" | "plans" | "survey" | "review" | "quickTimer" | "session" | "counseling" | "untimed" | "shops";
 
-export function SupportScreen({ mode, data, records, offset, openHold, invalidate, confirm, onHoldStarted, onOpenRest, onNewShopRecord, onEditShopRecord }: {
+export function SupportScreen({ mode, data, records, offset, entry, invalidate, confirm, onHoldStarted, onOpenRest, onNewShopRecord, onEditShopRecord, onReturnHome }: {
   mode: Mode;
   data: SupportData;
   records?: readonly RecordItem[];
-  openHold: boolean;
+  entry?: "hold" | "timer";
   offset: number;
   invalidate: () => Promise<void>;
   confirm: ConfirmHoldImpact;
@@ -44,10 +44,16 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
   onOpenRest: (onComplete: () => void) => void;
   onNewShopRecord: (details: ShopDetails) => void;
   onEditShopRecord: (record: RecordItem) => void;
+  onReturnHome: () => void;
 }) {
   const { items: otomoItems } = useOtomo();
   const pending = data.sessions.find((session) => session.state !== "saved");
-  const [view, setView] = useState<View>(openHold ? "hold" : "home");
+  const [view, setView] = useState<View>(() => {
+    if (entry === "hold") return "hold";
+    if (entry === "timer") return pending ? "session" : "quickTimer";
+    return "home";
+  });
+  const [fromHomeTimer, setFromHomeTimer] = useState(entry === "timer");
   const now = useClock(offset, data.holds.some((hold) => hold.status === "active") || view === "hold" || view === "session" || view === "untimed");
   const active = data.holds.find((hold) => hold.status === "active" && hold.deadline > now);
   const [drafts, setDrafts] = useSupportDrafts(mode);
@@ -66,7 +72,7 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
   const [reviewReply, setReviewReply] = useState<Dialogue>();
   const [reviewGuidance, setReviewGuidance] = useState<Dialogue>();
   const [paused, setPaused] = useState(false);
-  const [resumed, setResumed] = useState(false);
+  const [resumed, setResumed] = useState(entry === "timer" && !!pending);
   const [planName, setPlanName] = useState("");
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -123,13 +129,14 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
   }
 
   function move(to: View) {
+    if (to !== "quickTimer" && to !== "session") setFromHomeTimer(false);
     if (to === "home") setEntrance(entranceDialogue(records, Date.now() + offset, active?.deadline));
     setError("");
     setNotice(undefined);
     setView(to);
   }
 
-  function edit(initialSetup: Setup, id?: string, handoff?: CounselingHandoff, quick = false) {
+  function edit(initialSetup: Setup, id?: string, handoff?: CounselingHandoff) {
     const enteredAt = Date.now() + offset;
     const visit = checkIn(records, enteredAt);
     const { count, days } = visitHistory(records ?? [], enteredAt);
@@ -151,13 +158,13 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
     setTurn({ step: "mood", text: visit.text, mood: visit.mood });
     setTrail([]);
     setSurveyOrigin("new");
-    move(id || handoff || quick ? "review" : "survey");
+    move(id || handoff ? "review" : "survey");
   }
 
-  function newSurvey(quick = false, handoff?: CounselingHandoff) {
+  function newSurvey(handoff?: CounselingHandoff) {
     const start = () => edit(handoff ? {
       ...emptySetup, urge: handoff.urge, otomoId: handoff.otomoId ?? null,
-    } : emptySetup, undefined, handoff, quick);
+    } : emptySetup, undefined, handoff);
     if (pausedSurvey) setReplaceSurvey(() => start);
     else start();
   }
@@ -191,7 +198,7 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
 
   function openCounselingPlan(handoff: CounselingHandoff) {
     if (pending) { openSupport(); return; }
-    newSurvey(false, handoff);
+    newSurvey(handoff);
   }
 
   function reviewStep(step: Step) {
@@ -337,9 +344,9 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
     });
   }
 
-  function startSession() {
+  function startSession(chosenSetup = setup) {
     const id = crypto.randomUUID();
-    void run(() => api.startSupportSession({ dataset: mode, id, setup }), () => {
+    void run(() => api.startSupportSession({ dataset: mode, id, setup: chosenSetup }), () => {
       clearSurvey();
       setResumed(false);
       move("session");
@@ -430,7 +437,7 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
           <SupportEntrance greeting={entrance} notice={notice} onHold={() => move("hold")} onSupport={() => move("plans")} onCounseling={() => move("counseling")}
             onShops={() => move("shops")}
             holdStatus={active ? `進行中 · あと${remaining(active.deadline - now)}` : "休む期間を決める"}
-            supportStatus="すぐ始める・プランを選ぶ" />
+            supportStatus="ととまると決める・プランを選ぶ" />
           <SupportHistory data={data} now={now} />
         </>
       )}
@@ -456,10 +463,7 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
           <section className={`mx-auto max-w-lg ${card}`}>
             <h2 className="mb-3 text-lg font-bold">ととのいサポート</h2>
             <div className="mb-3 flex flex-wrap gap-2 empty:hidden">{resumeButtons}</div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className={primaryButton} onClick={() => newSurvey(true)}>すぐ始める</button>
-              <button type="button" className={secondaryButton} onClick={() => newSurvey()}>ととまると決める</button>
-            </div>
+            <button type="button" className={`w-full ${primaryButton}`} onClick={() => newSurvey()}>ととまると決める</button>
             {data.plans.length > 0 && (
               <ul className="mt-4 grid gap-2" aria-label="保存したプラン">
                 {data.plans.map((plan) => (
@@ -477,6 +481,20 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
             )}
           </section>
         </>
+      )}
+
+      {view === "quickTimer" && (
+        <section className={`mx-auto max-w-lg ${card}`}>
+          <header className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">タイマー</h2>
+            <button type="button" className={secondaryButton} onClick={onReturnHome}>ホームに戻る</button>
+          </header>
+          {active && !pending && <p role="status" className="mb-3 text-sm">おあずけが終わったら使えます。あと{holdCountdown}</p>}
+          <button type="button" className={`w-full ${primaryButton}`} disabled={busy || (!!active && !pending)}
+            onClick={() => pending ? openSupport() : startSession(emptySetup)}>
+            {pending?.state === "running" ? "計測に戻る" : pending ? "計測を保存する" : "計測をはじめる"}
+          </button>
+        </section>
       )}
 
       {view === "survey" && (
@@ -509,7 +527,7 @@ export function SupportScreen({ mode, data, records, offset, openHold, invalidat
       {view === "session" && pending && stopped && initialStopped && (
         <SessionPanel key={pending.id} session={pending} draft={stopped} now={now} busy={busy} resumed={resumed}
           error={error} onCommand={sessionCommand} onChange={(patch) => updateStoppedDraft(pending.id, initialStopped, patch)}
-          onSave={saveSession} onBack={() => move("plans")} />
+          onSave={saveSession} onBack={fromHomeTimer ? onReturnHome : () => move("plans")} />
       )}
       {view === "untimed" && untimed && (
         <UntimedRecord key={untimed.id} draft={untimed} now={now} busy={busy}
