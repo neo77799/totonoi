@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { counselingQuestions } from "../../counseling/questions";
-import type { CounselingEntry } from "../../counseling/useCounseling";
+import type { CounselingAnswers, CounselingEntry } from "../../counseling/useCounseling";
 import { inRange, ratingLevels, type Range } from "../reviewData";
 import { RankTimeline } from "./RankTimeline";
 
 export function CounselingReview({ entries, range, period }: { entries: readonly CounselingEntry[]; range: Range; period: string }) {
-  const [field, setField] = useState<keyof Omit<CounselingEntry, "id" | "recordedAt">>("mood");
+  const [field, setField] = useState<keyof CounselingAnswers>("mood");
   const question = counselingQuestions.find((question) => question.key === field)!;
   const current = entries.filter((entry) => inRange(entry.recordedAt, range));
   const counts: Record<(typeof ratingLevels)[number], number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };

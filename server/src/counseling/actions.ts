@@ -4,12 +4,18 @@ import { counselingEntries } from "../schema";
 import { database } from "../support/database";
 import { dataset, id, rank, type Dataset } from "../action-fields";
 import { requireDataset } from "../deployment";
+import { counselingMemoLimit, counselingTopics, hasCounselingContent, validCounselingSelections } from "./selection";
 
 const answer = rank.nullable();
 const answers = z.object({ mood: answer, sleep: answer, fatigue: answer, condition: answer, urge: answer });
-const entry = answers.extend({ id, recordedAt: z.number().int() });
+const metadata = z.object({
+  topic: z.enum(counselingTopics).nullable(),
+  selections: z.record(z.string().max(24), z.string().max(24)),
+  memo: z.string().max(counselingMemoLimit).nullable(),
+});
+const entry = answers.extend({ id, recordedAt: z.number().int(), ...metadata.shape });
 const keyed = z.object({ dataset, id });
-const write = keyed.extend({ answers });
+const write = keyed.extend({ answers, ...metadata.partial().shape });
 
 export type CounselingAnswers = z.infer<typeof answers>;
 export type CounselingEntry = z.infer<typeof entry>;
@@ -22,12 +28,24 @@ const columns = {
   fatigue: counselingEntries.fatigue,
   condition: counselingEntries.condition,
   urge: counselingEntries.urge,
+  topic: counselingEntries.topic,
+  selections: counselingEntries.selections,
+  memo: counselingEntries.memo,
 };
 
 const matchEntry = (mode: Dataset, entryId: string) => and(
   eq(counselingEntries.dataset, mode),
   eq(counselingEntries.id, entryId),
 );
+
+function validateDetails(args: z.infer<typeof write>, previous?: z.infer<typeof metadata>) {
+  const topic = args.topic === undefined ? previous?.topic ?? null : args.topic;
+  const selections = args.selections ?? previous?.selections ?? {};
+  const memo = args.memo === undefined ? previous?.memo ?? null : args.memo?.trim() || null;
+  if (!validCounselingSelections(topic, selections)) throw new Error("選んだ相談の回答を確認してください。");
+  if (!hasCounselingContent(args.answers, selections, memo)) throw new Error("残したい回答か一言を入力してください。");
+  return { topic, selections, memo };
+}
 
 export const counselingActions = {
   listCounseling: defineAction({
@@ -50,11 +68,13 @@ export const counselingActions = {
     async handler(ctx, args) {
       requireDataset(args.dataset);
       const saved = await database(ctx).transaction(async (tx) => {
+        const details = validateDetails(args);
         const [inserted] = await tx.insert(counselingEntries).values({
           id: args.id,
           dataset: args.dataset,
           recordedAt: Date.now(),
           ...args.answers,
+          ...details,
         }).onConflictDoNothing({ target: [counselingEntries.dataset, counselingEntries.id] }).returning(columns);
         if (inserted) return inserted;
         const [existing] = await tx.select(columns).from(counselingEntries).where(matchEntry(args.dataset, args.id)).limit(1);
@@ -72,9 +92,15 @@ export const counselingActions = {
     response: z.object({ entry }),
     async handler(ctx, args) {
       requireDataset(args.dataset);
-      const [saved] = await database(ctx).update(counselingEntries).set(args.answers)
-        .where(matchEntry(args.dataset, args.id)).returning(columns);
-      if (!saved) throw new Error("その記録は見つかりませんでした。");
+      const saved = await database(ctx).transaction(async (tx) => {
+        const where = matchEntry(args.dataset, args.id);
+        const [previous] = await tx.select(columns).from(counselingEntries).where(where).limit(1);
+        if (!previous) throw new Error("その記録は見つかりませんでした。");
+        const [updated] = await tx.update(counselingEntries).set({ ...args.answers, ...validateDetails(args, previous) })
+          .where(where).returning(columns);
+        if (!updated) throw new Error("その記録は見つかりませんでした。");
+        return updated;
+      });
       ctx.invalidateQueries();
       return { entry: saved };
     },

@@ -37,8 +37,8 @@ export function SupportEntrance({ holdStatus, supportStatus, greeting, notice, o
         </button>
         <button type="button" className="support-entry support-entry--counseling" onClick={onCounseling}>
           <span className="support-entry-art" aria-hidden="true"><i /><i /><i /></span>
-          <span className="relative block text-base font-bold">ととまるに相談</span>
-          <span className="relative mt-1 block text-xs leading-relaxed">今日のようすを聞いてもらう</span>
+          <span className="relative block text-base font-bold">ととまるカウンセリング</span>
+          <span className="relative mt-1 block text-xs leading-relaxed">気になることを相談する・お話する</span>
           <span className="support-entry-arrow" aria-hidden="true">›</span>
         </button>
         <button type="button" className="support-entry support-entry--plan" onClick={onShops}>

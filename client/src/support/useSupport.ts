@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { Mode } from "../records/types";
 
+export const supportQueryKey = (mode: Mode) => ["support", mode] as const;
+
 export function useSupport(mode: Mode, enabled: boolean) {
   return useQuery({
-    queryKey: ["support", mode],
+    queryKey: supportQueryKey(mode),
     enabled,
     queryFn: async () => {
       const result = await api.listSupport({ dataset: mode });

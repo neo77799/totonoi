@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { fmtDate, tokyoParts } from "../records/dates";
 import { secondaryButton } from "../support/model";
-import { counselingAnswerLabel, counselingQuestions } from "./questions";
+import { counselingContent } from "./content";
+import { entryAnswers } from "./questions";
+import { RecordAnswers } from "./RecordAnswers";
 import type { CounselingEntry } from "./useCounseling";
 
 const clock = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
@@ -41,20 +43,13 @@ export function CounselingHistory({ entries, loading, failed, busy, onRetry, onE
           <ul className="space-y-2">
             {day.map((entry) => {
               const time = clock.format(entry.recordedAt);
-              const answered = counselingQuestions.filter(({ key }) => entry[key] != null);
               return (
                 <li key={entry.id} className="rounded-2xl border border-[var(--border)] p-3">
-                  <time dateTime={new Date(entry.recordedAt).toISOString()} className="font-bold tabular-nums">{time}</time>
-                  {answered.length ? (
-                    <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-                      {answered.map((question) => (
-                        <div key={question.key} className="flex flex-wrap items-baseline gap-x-2">
-                          <dt className="text-[var(--dim)]">{question.label}</dt>
-                          <dd>{counselingAnswerLabel(question, entry[question.key])}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : <p className="mt-2 text-sm text-[var(--dim)]">回答なし</p>}
+                  <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <time dateTime={new Date(entry.recordedAt).toISOString()} className="font-bold tabular-nums">{time}</time>
+                    <p className="text-sm text-[var(--dim)]">{entry.topic ? counselingContent.topics[entry.topic].label : "今日のようすをまとめて"}</p>
+                  </div>
+                  <RecordAnswers draft={{ answers: entryAnswers(entry), selections: entry.selections ?? {}, memo: entry.memo }} />
                   {deleting === entry.id ? (
                     <div className="mt-3 space-y-2">
                       <p className="text-sm">{time}の記録を削除しますか？</p>

@@ -90,10 +90,18 @@ export const counselingEntries = sqliteTable("counseling_entries", {
   fatigue: integer("fatigue"),
   condition: integer("condition"),
   urge: integer("urge"),
+  topic: text("topic", { enum: ["BODY", "MIND", "URGE", "HOLD", "TODAY"] }),
+  selections: text("selections", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+  memo: text("memo"),
 }, (t) => [
   primaryKey({ columns: [t.dataset, t.id] }),
   index("counseling_history").on(t.dataset, t.recordedAt),
 ]);
+
+export const counselingChatDays = sqliteTable("counseling_chat_days", {
+  dataset: text("dataset", { enum: ["prod", "test"] }).notNull(),
+  day: text("day").notNull(),
+}, (t) => [primaryKey({ columns: [t.dataset, t.day] })]);
 
 export const dailyCheckIns = sqliteTable("daily_check_ins", {
   dataset: text("dataset", { enum: ["prod", "test"] }).notNull(),

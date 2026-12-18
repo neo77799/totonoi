@@ -1,5 +1,6 @@
 import type { ActionsModule } from "@hatch/space-sdk";
 import { counselingActions } from "./counseling/actions";
+import { counselingChatActions } from "./counseling/chat";
 import { dailyActions } from "./daily/actions";
 import { deploymentActions } from "./deployment";
 import { otomoActions } from "./otomo-settings";
@@ -14,6 +15,7 @@ import { weightActions } from "./weights";
 export const Actions = {
   ...deploymentActions,
   ...counselingActions,
+  ...counselingChatActions,
   ...dailyActions,
   ...supportActions,
   ...shopActions,

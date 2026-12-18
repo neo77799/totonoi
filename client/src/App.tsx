@@ -224,6 +224,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
                   ...blankForm(localInputValue(new Date())), partner: "partner", companionKind: "shop", shopDetails,
                 })}
                 onEditShopRecord={editRecord}
+                onOpenRecordHistory={() => setHistoryOpen(true)}
                 entry={supportEntry} onOpenRest={(onFinished) => setRest({ onFinished })}
                 onReturnHome={() => { setSupportEntry(undefined); setTab("home"); daily.enterHome(); }}
                 records={!query.data || query.isError ? undefined : records}
@@ -306,7 +307,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         )}
 
         <RecordOverlays effectiveMode={effectiveMode} today={today} selected={selected} dayOpen={dayOpen} closeDay={closeDay}
-          historyOpen={tab === "calendar" && historyOpen} onCloseHistory={() => setHistoryOpen(false)}
+          historyOpen={(tab === "calendar" || tab === "support") && historyOpen} onCloseHistory={() => setHistoryOpen(false)}
           records={records} byDate={byDate} urgesByDate={urgesByDate} weightByDate={weightByDate}
           todayWeight={todayWeight} previousWeight={previousWeight} holds={holds} timeOffset={timeOffset}
           sheets={sheets} mutations={mutations} />

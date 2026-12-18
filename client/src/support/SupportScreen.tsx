@@ -32,7 +32,7 @@ import { UntimedRecord } from "./UntimedRecord";
 
 type View = "home" | "hold" | "plans" | "survey" | "review" | "quickTimer" | "session" | "counseling" | "untimed" | "shops";
 
-export function SupportScreen({ mode, data, records, offset, entry, invalidate, confirm, onHoldStarted, onOpenRest, onNewShopRecord, onEditShopRecord, onReturnHome }: {
+export function SupportScreen({ mode, data, records, offset, entry, invalidate, confirm, onHoldStarted, onOpenRest, onNewShopRecord, onEditShopRecord, onOpenRecordHistory, onReturnHome }: {
   mode: Mode;
   data: SupportData;
   records?: readonly RecordItem[];
@@ -44,6 +44,7 @@ export function SupportScreen({ mode, data, records, offset, entry, invalidate, 
   onOpenRest: (onComplete: () => void) => void;
   onNewShopRecord: (details: ShopDetails) => void;
   onEditShopRecord: (record: RecordItem) => void;
+  onOpenRecordHistory: () => void;
   onReturnHome: () => void;
 }) {
   const { items: otomoItems } = useOtomo();
@@ -151,7 +152,7 @@ export function SupportScreen({ mode, data, records, offset, entry, invalidate, 
     setNaming(false);
     setDeleting(false);
     setPreferences(handoff?.recommendation.preferences ?? emptyPreferences);
-    setReviewReply(handoff && { text: handoff.recommendation.reason, mood: "normal" });
+    setReviewReply(handoff && { text: handoff.recommendation.reason, mood: handoff.recommendation.mood });
     setReviewGuidance(handoff ? undefined : id ? pickDialogue(selectedOtomo?.hidden ? "reviewHiddenOtomo" : "reviewSavedPlan", { days })
       : pickDialogue(reviewScene(count, days), { days }));
     setPaused(false);
@@ -197,7 +198,6 @@ export function SupportScreen({ mode, data, records, offset, entry, invalidate, 
   }
 
   function openCounselingPlan(handoff: CounselingHandoff) {
-    if (pending) { openSupport(); return; }
     newSurvey(handoff);
   }
 
@@ -443,9 +443,9 @@ export function SupportScreen({ mode, data, records, offset, entry, invalidate, 
       )}
 
       {view === "counseling" && (
-        <CounselingScreen mode={mode} onClose={() => move("home")} onOpenRest={onOpenRest} onSupport={openCounselingPlan}
-          resumeLabel={pending?.state === "running" ? "進行中の計測に戻る" : pending ? "保存前の計測に戻る"
-            : pausedSurvey ? "準備中のプランに戻る" : undefined} onResume={pending ? openSupport : resumeSurvey} />
+        <CounselingScreen mode={mode} onClose={() => move("home")} activeHold={!!active} links={{
+          onOpenRest, onSupport: openCounselingPlan, onOpenHold: () => move("hold"), onOpenRecordHistory,
+        }} />
       )}
 
       {view === "hold" && (

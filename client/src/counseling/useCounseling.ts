@@ -4,7 +4,10 @@ import { api } from "../api";
 import type { Mode } from "../records/types";
 
 export type { CounselingAnswers, CounselingEntry } from "../../../server/src/counseling/actions";
-export type CounselingDraft = { id: string; answers: CounselingAnswers; recordedAt?: number };
+export type CounselingDraft = Pick<CounselingEntry, "id" | "topic" | "selections" | "memo"> & {
+  answers: CounselingAnswers;
+  recordedAt?: number;
+};
 
 export const counselingQueryKey = (dataset: Mode) => ["counseling", dataset] as const;
 
@@ -21,7 +24,7 @@ export function useCounselingMutations(dataset: Mode) {
   const key = counselingQueryKey(dataset);
   const save = useMutation({
     mutationFn: (draft: CounselingDraft) => (draft.recordedAt === undefined ? api.addCounseling : api.updateCounseling)({
-      dataset, id: draft.id, answers: draft.answers,
+      dataset, id: draft.id, answers: draft.answers, topic: draft.topic, selections: draft.selections, memo: draft.memo,
     }),
     onSuccess: async ({ entry }) => {
       queryClient.setQueryData<CounselingEntry[]>(key, (entries) => entries && [

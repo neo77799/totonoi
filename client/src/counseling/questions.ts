@@ -24,6 +24,10 @@ export const emptyCounselingAnswers: CounselingAnswers = {
   mood: null, sleep: null, fatigue: null, condition: null, urge: null,
 };
 
+export function entryAnswers({ mood, sleep, fatigue, condition, urge }: CounselingAnswers): CounselingAnswers {
+  return { mood, sleep, fatigue, condition, urge };
+}
+
 export function counselingAnswerLabel(question: Question, value: number | null) {
   return value == null ? "未回答" : question.labels[value - 1] ?? "未回答";
 }

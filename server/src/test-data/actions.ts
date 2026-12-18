@@ -27,6 +27,7 @@ export const testDataActions = {
       const db = ctx.db<typeof schema>();
       await db.transaction(async (tx) => {
         await tx.delete(schema.counselingEntries).where(eq(schema.counselingEntries.dataset, "test"));
+        await tx.delete(schema.counselingChatDays).where(eq(schema.counselingChatDays.dataset, "test"));
         await tx.delete(schema.dailyCheckIns).where(eq(schema.dailyCheckIns.dataset, "test"));
         await tx.delete(schema.supportSessions).where(eq(schema.supportSessions.dataset, "test"));
         await tx.delete(schema.supportPlans).where(eq(schema.supportPlans.dataset, "test"));
