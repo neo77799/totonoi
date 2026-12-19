@@ -5,6 +5,7 @@ import { localInputValue } from "../dates";
 import { RecordFormFields } from "../RecordFormFields";
 import type { FormState } from "../types";
 import { PastRecordNotice } from "./PastRecordNotice";
+import { RecordSheetClose } from "./RecordSheetClose";
 
 export function RecordSheet({
   title,
@@ -15,6 +16,7 @@ export function RecordSheet({
   error,
   onSave,
   onDelete,
+  returnToDay,
   onClose,
 }: {
   title: string;
@@ -25,6 +27,7 @@ export function RecordSheet({
   error: string;
   onSave: (f: FormState) => void;
   onDelete: (() => void) | null;
+  returnToDay: boolean;
   onClose: () => void;
 }) {
   const [form, setForm] = useState<FormState>(initial);
@@ -39,11 +42,11 @@ export function RecordSheet({
       <div className="sheet-up relative flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] bg-[var(--surface)] sm:rounded-[28px]">
         <div className="flex items-center justify-between px-5 pt-5 pb-1">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button type="button" aria-label="シートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>×</button>
+          <RecordSheetClose returnToDay={returnToDay} closeLabel="シートを閉じる" onClose={onClose} />
         </div>
         <div className="overflow-y-auto px-5 pb-2">
           {subtitle && <p className="mb-4 text-sm text-[var(--dim)]">{subtitle}</p>}
-          <RecordFormFields form={form} set={set} idPrefix="rec" />
+          <RecordFormFields form={form} set={set} idPrefix="rec" startWithDetailsClosed={returnToDay && initial.id == null} />
           <PastRecordNotice datetime={form.datetime} startDate={graphStartDate} />
         </div>
         <div className="pb-safe shrink-0 border-t border-[var(--border)] px-5 pt-3">

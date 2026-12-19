@@ -10,11 +10,12 @@ import { shopPhoneNumber, shopWebUrl, type ShopProfile } from "./model";
 const id = z.string().uuid();
 const name = z.string().trim().min(1).max(100);
 const short = z.string().trim().max(100).nullable();
+const webUrl = z.string().trim().max(500);
 const profile = z.object({
   name, category: z.enum(SHOP_CATEGORIES).nullable(), area: short,
-  url: z.string().trim().max(500).nullable(), phone: z.string().trim().max(40).nullable(),
+  url: webUrl.nullable(), phone: z.string().trim().max(40).nullable(),
   memo: z.string().trim().max(200).nullable(), favorite: z.boolean(), hidden: z.boolean(),
-  staff: z.array(z.object({ id, name })).max(100),
+  staff: z.array(z.object({ id, name, url: webUrl.optional() })).max(100),
   presets: z.array(z.object({
     id, name, staffId: id.nullable(), course: short,
     durationMinutes: z.number().int().positive().nullable(),
@@ -37,7 +38,7 @@ export const shopActions = {
     },
   }),
   saveShopEntry: defineAction({
-    description: "指定したデータ区分のおみせと担当者・コースを保存します。",
+    description: "指定したデータ区分のおみせとおもてなし係・コースを保存します。",
     request: z.object({ dataset, id, revision: z.number().int().nonnegative(), profile }),
     response: entry,
     async handler(ctx, args) {
@@ -51,10 +52,17 @@ export const shopActions = {
       const presetIds = new Set(profile.presets.map((item) => item.id));
       if (staffIds.size !== profile.staff.length || presetIds.size !== profile.presets.length ||
         profile.presets.some((item) => item.staffId && !staffIds.has(item.staffId))) {
-        throw new Error("担当者とプリセットを確認してください。");
+        throw new Error("おもてなし係とプリセットを確認してください。");
       }
+      const staff = profile.staff.map(({ url: source, ...person }) => {
+        if (!source) return person;
+        const url = shopWebUrl(source);
+        if (!url) throw new Error("おもてなし係のWebページは http または https のURLを入力してください。");
+        if (url.length > 500) throw new Error("おもてなし係のWebページのURLは500文字以内で入力してください。");
+        return { ...person, url };
+      });
       const db = database(ctx);
-      const values = { profile: { ...profile, url, phone }, revision: revision + 1 };
+      const values = { profile: { ...profile, url, phone, staff }, revision: revision + 1 };
       const sameShop = and(eq(shopBook.dataset, dataset), eq(shopBook.id, id));
       let [saved] = revision === 0
         ? await db.insert(shopBook).values({ ...values, dataset, id }).onConflictDoNothing().returning()

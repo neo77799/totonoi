@@ -1,115 +1,79 @@
-import { useState } from "react";
-import { dailyUrgeAverage } from "../urgeAverage";
-import { FutureConfirm } from "../../components/FutureConfirm";
-import { FlameIcon } from "../../components/markers";
-import { fmtDate, localInputValue } from "../dates";
-import { RecordFormFields } from "../RecordFormFields";
+import { useEffect, useRef } from "react";
+import { CrayonHeart, FlameIcon, ScaleIcon } from "../../components/markers";
+import { fmtDate } from "../dates";
 import { TimelineList } from "../TimelineList";
 import { buildTimeline } from "../timeline";
-import type { FormState, RecordItem, UrgeItem } from "../types";
-import { PastRecordNotice } from "./PastRecordNotice";
+import type { RecordItem, UrgeItem } from "../types";
+import { dailyUrgeAverage } from "../urgeAverage";
 
-/* ---------- その日のシート（日付タップで直接開く） ---------- */
-/* 記録がない日はそのまま記録フォーム、ある日は一覧の下に追加フォームを同居させる。
-   「＋この日に記録」の中間ボタンを挟まないのが肝心。 */
 export function DaySheet({
-  date,
-  isToday,
-  graphStartDate,
-  records,
-  urges,
-  weight,
-  holdLabel,
-  initialForm,
-  saving,
-  error,
-  onSave,
-  onEdit,
-  onEditUrge,
-  onAddUrge,
-  onDeleteWeight,
-  onClose,
+  date, isToday, records, urges, weight, holdLabel, onAddRecord, onAddUrge,
+  onOpenWeight, onEdit, onEditUrge, onClose,
 }: {
   date: string;
   isToday: boolean;
-  graphStartDate: string | null;
   records: RecordItem[];
   urges: UrgeItem[];
   weight: number | undefined;
   holdLabel?: string;
-  initialForm: FormState;
-  saving: boolean;
-  error: string;
-  onSave: (f: FormState) => void;
-  onEdit: (r: RecordItem) => void;
-  onEditUrge: (u: UrgeItem) => void;
+  onAddRecord: () => void;
   onAddUrge: () => void;
-  onDeleteWeight: () => void;
+  onOpenWeight: () => void;
+  onEdit: (record: RecordItem) => void;
+  onEditUrge: (urge: UrgeItem) => void;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<FormState>(initialForm);
-  const [futureOk, setFutureOk] = useState(false);
-  const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
-  const hasRecords = records.length > 0;
-  const isFuture = form.datetime > localInputValue(new Date());
+  const heading = useRef<HTMLHeadingElement>(null);
   const dayItems = buildTimeline(records, urges);
   const urgeAverage = dailyUrgeAverage(urges);
+  const hasSummary = records.length > 0 || urgeAverage != null || weight != null;
+
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true" aria-label={`${fmtDate(date)}の記録`}>
-      <button type="button" aria-label="閉じる" className="absolute inset-0 h-full w-full" onClick={onClose} />
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 sm:items-center" role="dialog" aria-modal="true"
+      aria-labelledby="calendar-day-heading">
+      <button type="button" aria-label="閉じる" tabIndex={-1} className="absolute inset-0 h-full w-full" onClick={onClose} />
       <div className="sheet-up relative flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] bg-[var(--surface)] sm:rounded-[28px]">
-        <div className="flex items-center justify-between px-5 pt-5 pb-1">
-          <h2 className="text-lg font-bold">
-            {fmtDate(date)}
-            {isToday && <span className="ml-2 rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs">今日</span>}
-            {hasRecords && <span className="ml-2 text-sm font-bold text-[var(--dim)]">{records.length}回</span>}
-          </h2>
+        <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="calendar-day-heading" ref={heading} tabIndex={-1} className="text-lg font-bold outline-none">{fmtDate(date)}の記録</h2>
+            {isToday && <span className="rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-xs font-bold">今日</span>}
+          </div>
           <button type="button" aria-label="その日のシートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>×</button>
-        </div>
-        <div className="overflow-y-auto px-5 pb-2">
-          {holdLabel && <p className="my-2 rounded-xl bg-[var(--hold-panel)] px-3 py-2 text-sm font-bold">{holdLabel}</p>}
-          {urgeAverage !== undefined && <p className="my-2 text-sm text-[var(--dim)]">ほてほて平均 <strong className="tabular-nums text-[var(--text)]">Lv{urgeAverage}</strong></p>}
-          {dayItems.length > 0 ? (
-            <>
-              <TimelineList items={dayItems} onEdit={onEdit} onEditUrge={onEditUrge} />
-              <h3 className="mt-3 mb-3 border-t border-[var(--border)] pt-4 font-bold">＋ もう1回追加</h3>
-            </>
-          ) : (
-            <p className="mb-4 text-sm text-[var(--dim)]">この日はまだ記録がありません。そのまま記録できます。</p>
+        </header>
+        <div className="overflow-y-auto overscroll-contain px-5 pb-2">
+          {holdLabel && <p className="mb-2 rounded-xl bg-[var(--hold-panel)] px-3 py-2 text-sm font-bold">{holdLabel}</p>}
+          {hasSummary && (
+            <dl className="mb-2 flex flex-wrap gap-2 rounded-xl bg-[var(--surface-soft)] px-3 py-2 text-xs">
+              {records.length > 0 && <div className="flex items-center gap-1">
+                <dt className="flex items-center gap-1"><CrayonHeart size={14} />ととのい</dt>
+                <dd className="font-bold tabular-nums">{records.length}回</dd>
+              </div>}
+              {urgeAverage != null && <div className="flex items-center gap-1">
+                <dt className="flex items-center gap-1"><FlameIcon size={14} />ほてほて平均</dt>
+                <dd className="font-bold tabular-nums">Lv{urgeAverage}</dd>
+              </div>}
+              {weight != null && <div className="flex items-center gap-1">
+                <dt className="flex items-center gap-1"><ScaleIcon size={14} />体重</dt>
+                <dd className="font-bold tabular-nums">{weight} kg</dd>
+              </div>}
+            </dl>
           )}
-          <RecordFormFields form={form} set={set} idPrefix="day" />
-          <PastRecordNotice datetime={form.datetime} startDate={graphStartDate} />
-          {weight != null && (
-            <div className="text-center">
-              <button
-                type="button"
-                className="px-4 py-2.5 text-sm text-[var(--dim)] underline"
-                onClick={() => { set({ weight: "", weightEdited: false }); onDeleteWeight(); }}
-              >
-                この日の体重記録（{weight}kg）を消す
-              </button>
-            </div>
-          )}
+          {dayItems.length > 0
+            ? <TimelineList items={dayItems} onEdit={onEdit} onEditUrge={onEditUrge} />
+            : !hasSummary && <p className="pb-3 text-sm text-[var(--dim)]">この日の記録はまだありません。</p>}
         </div>
-        <div className="pb-safe shrink-0 border-t border-[var(--border)] px-5 pt-3">
-          {error && <p role="alert" className="mb-3 text-sm font-bold text-[var(--accent-deep)]">{error}</p>}
-          {isFuture && <FutureConfirm checked={futureOk} onChange={setFutureOk} />}
-          <button
-            type="button"
-            disabled={saving || !form.datetime || (isFuture && !futureOk)}
-            className="w-full rounded-full bg-[var(--action)] py-4 text-base font-bold text-[var(--action-ink)] shadow-sm transition active:scale-[0.98] disabled:opacity-50"
-            onClick={() => onSave(form)}
-          >
-            {saving ? "保存中…" : hasRecords ? "追加する" : "この日に記録する"}
-          </button>
-          <button
-            type="button"
-            className="mt-2 mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--flame-soft)] py-3.5 text-sm font-bold text-[var(--flame-ink)] transition active:scale-[0.98]"
-            onClick={onAddUrge}
-          >
-            <FlameIcon size={18} />
-            この日にほてほても記録する
-          </button>
+        <div className="grid shrink-0 gap-2 border-t border-[var(--border)] px-5 pt-3 pb-[calc(1rem_+_env(safe-area-inset-bottom))]">
+          <button type="button" className="min-h-11 rounded-xl bg-[var(--action)] px-3 py-2 font-bold text-[var(--action-ink)]" onClick={onAddRecord}>ととのいを追加</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[var(--flame-soft)] px-2 py-2 text-sm font-bold text-[var(--flame-ink)]" onClick={onAddUrge}>
+              <FlameIcon size={16} />ほてほてを追加
+            </button>
+            <button type="button" className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[var(--mint-soft)] px-2 py-2 text-sm font-bold text-[var(--mint-deep)]" onClick={onOpenWeight}>
+              <ScaleIcon size={16} />{weight != null ? "体重を編集" : "体重を記録"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

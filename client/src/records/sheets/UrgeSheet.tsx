@@ -5,6 +5,7 @@ import { localInputValue } from "../dates";
 import { URGE_LABELS } from "../labels";
 import type { UrgeFormState } from "../types";
 import { PastRecordNotice } from "./PastRecordNotice";
+import { RecordSheetClose } from "./RecordSheetClose";
 
 export function UrgeSheet({
   initial,
@@ -13,6 +14,7 @@ export function UrgeSheet({
   error,
   onPick,
   onDelete,
+  returnToDay,
   onClose,
 }: {
   initial: UrgeFormState;
@@ -21,6 +23,7 @@ export function UrgeSheet({
   error: string;
   onPick: (level: number, datetime: string) => void;
   onDelete: (() => void) | null;
+  returnToDay: boolean;
   onClose: () => void;
 }) {
   const [datetime, setDatetime] = useState(initial.datetime);
@@ -35,11 +38,9 @@ export function UrgeSheet({
         <div className="mb-1 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <FlameIcon size={24} />
-            {editing ? "ほてほて記録を編集" : "今ほてほてしてる"}
+            {editing ? "ほてほて記録を編集" : returnToDay ? "ほてほてを追加" : "今ほてほてしてる"}
           </h2>
-          <button type="button" aria-label="ほてほてシートを閉じる" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-lg" onClick={onClose}>
-            ×
-          </button>
+          <RecordSheetClose returnToDay={returnToDay} closeLabel="ほてほてシートを閉じる" onClose={onClose} />
         </div>
         <p className="mb-4 text-sm text-[var(--dim)]">
           {editing ? "度合いを選び直すと保存されます。" : "どれくらい？ 炎をタップするとそのまま記録されます。"}

@@ -11,7 +11,7 @@ import { remaining } from "../support/model";
 
 export function useRecordMutations({
   effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
-  closeDay, closeRecord, closeUrge, closeWeight,
+  closeRecord, closeUrge, closeWeight,
   setSheetError, setUrgeError, setWeightError, confirmHold,
 }: {
   effectiveMode: Mode;
@@ -20,7 +20,6 @@ export function useRecordMutations({
   showToast: (message: string, record?: RecordItem, urge?: UrgeItem, dataset?: Mode) => void;
   showReaction: (reaction: Reaction, detail?: ReactionDetail) => void;
   clearReaction: () => void;
-  closeDay: () => void;
   closeRecord: () => void;
   closeUrge: () => void;
   closeWeight: () => void;
@@ -41,7 +40,6 @@ export function useRecordMutations({
     onSuccess: ({ urge }, args) => {
       if (args.dataset !== visibleMode.current) return;
       closeUrge();
-      closeDay();
       if (args.id != null) showToast("ほてほて記録を更新しました");
       else {
         showToast(`ほてほて Lv${urge.level} を${args.dataset === "test" ? "検証データに" : ""}記録しました`, undefined, urge, args.dataset);
@@ -142,7 +140,6 @@ export function useRecordMutations({
     onSuccess: (data, f) => {
       if (!data) return;
       closeRecord();
-      closeDay();
       showToast(effectiveMode === "test" ? "検証データに保存しました" : "保存しました");
       if (f.id == null) showReaction("happy");
     },
@@ -165,39 +162,22 @@ export function useRecordMutations({
     onSettled: invalidate,
   });
 
-  const saveDayWeight = useMutation({
+  const saveWeight = useMutation({
     mutationFn: (args: { date: string; kg: number | null }) => api.setWeight({ dataset: effectiveMode, ...args }),
     onSuccess: (_data, args) => {
-      showToast(args.kg == null ? "体重記録を消しました" : "体重を保存しました");
-      if (args.kg == null) clearReaction();
-      else showReaction("weight", { kg: args.kg });
-    },
-    onError: () => showToast("体重の保存に失敗しました。20〜300kgの範囲で入力してください。"),
-    onSettled: invalidate,
-  });
-
-  /* ホームの体重ボタンから、今日の体重をその場で記録する（検証／本番は既存の体重と同じ分離） */
-  const saveTodayWeight = useMutation({
-    mutationFn: (kg: number) => api.setWeight({ dataset: effectiveMode, date: today, kg }),
-    onSuccess: (_data, kg) => {
       closeWeight();
-      showToast(`体重 ${kg}kg を${effectiveMode === "test" ? "検証データに" : ""}記録しました`);
-      showReaction("weight", { kg });
+      if (args.kg == null) {
+        clearReaction();
+        showToast(args.date === today ? "今日の体重記録を消しました" : "体重記録を消しました");
+      } else {
+        showToast(`体重 ${args.kg}kg を${effectiveMode === "test" ? "検証データに" : ""}記録しました`);
+        showReaction("weight", { kg: args.kg });
+      }
     },
-    onError: () => setWeightError("保存に失敗しました。20〜300kgの範囲で入力してください。"),
+    onError: (_error, { kg }) => setWeightError(kg == null
+      ? "削除に失敗しました。" : "保存に失敗しました。20〜300kgの範囲で入力してください。"),
     onSettled: invalidate,
   });
 
-  const deleteTodayWeight = useMutation({
-    mutationFn: () => api.setWeight({ dataset: effectiveMode, date: today, kg: null }),
-    onSuccess: () => {
-      closeWeight();
-      clearReaction();
-      showToast("今日の体重記録を消しました");
-    },
-    onError: () => setWeightError("削除に失敗しました。"),
-    onSettled: invalidate,
-  });
-
-  return { saveUrge, removeUrge, undoUrge, stamp, undoStamp, save, remove, saveDayWeight, saveTodayWeight, deleteTodayWeight };
+  return { saveUrge, removeUrge, undoUrge, stamp, undoStamp, save, remove, saveWeight };
 }

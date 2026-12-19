@@ -92,11 +92,11 @@ export function ShopDetailsFields({ value, onChange, editingRecord = false }: {
             </label>
           </div>
           <label className="grid gap-1 text-sm font-bold">
-            担当者名・源氏名
+            おもてなし係の名前・源氏名
             <input type="text" className={shopInput} maxLength={100} autoComplete="off" spellCheck={false} value={value?.staffName ?? ""}
               onChange={({ currentTarget }) => set({ staffName: currentTarget.value })} />
           </label>
-          {staff.length > 0 && <div className="flex flex-wrap gap-2" aria-label="このおみせの担当者候補">
+          {staff.length > 0 && <div className="flex flex-wrap gap-2" aria-label="このおみせのおもてなし係候補">
             {staff.filter((name) => shopSearchKey(name).includes(shopSearchKey(value?.staffName ?? ""))).slice(0, 8).map((name) => (
               <button type="button" key={name} className={shopButton} aria-pressed={value?.staffName === name}
                 onClick={() => set({ staffName: name })}>{name}</button>

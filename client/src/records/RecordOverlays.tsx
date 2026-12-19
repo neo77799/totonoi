@@ -12,7 +12,7 @@ import type { useRecordSheets } from "./useRecordSheets";
 
 export function RecordOverlays({
   effectiveMode, today, selected, dayOpen, closeDay, historyOpen, onCloseHistory, records,
-  byDate, urgesByDate, weightByDate, todayWeight, previousWeight, holds, timeOffset, sheets, mutations, graphStartDate,
+  byDate, urgesByDate, weightByDate, weights, holds, timeOffset, sheets, mutations, graphStartDate,
 }: {
   effectiveMode: Mode;
   today: string;
@@ -25,8 +25,7 @@ export function RecordOverlays({
   byDate: Map<string, RecordItem[]>;
   urgesByDate: Map<string, UrgeItem[]>;
   weightByDate: Map<string, number>;
-  todayWeight: number | undefined;
-  previousWeight: WeightItem | null;
+  weights: WeightItem[];
   holds: readonly Hold[];
   timeOffset: number;
   graphStartDate: string | null;
@@ -34,38 +33,38 @@ export function RecordOverlays({
   mutations: ReturnType<typeof useRecordMutations>;
 }) {
   const {
-    sheet, urgeSheet, weightSheetOpen, sheetError, urgeError, weightError, blankForm,
-    editRecord, editUrge, closeRecord, closeUrge, closeWeight, openUrgeSheet,
+    sheet, urgeSheet, weightSheetDate, sheetError, urgeError, weightError, blankForm,
+    editRecord, editUrge, closeRecord, closeUrge, closeWeight, openSheet, openUrgeSheet, openWeightSheet,
   } = sheets;
-  const { save, remove, saveDayWeight, saveTodayWeight, deleteTodayWeight, saveUrge, removeUrge } = mutations;
+  const { save, remove, saveWeight, saveUrge, removeUrge } = mutations;
+  const dayAvailable = dayOpen && !sheet && !urgeSheet && !weightSheetDate && !historyOpen;
+  const currentKg = weightSheetDate ? weightByDate.get(weightSheetDate) : undefined;
+  const previous = weightSheetDate ? weights.filter(({ date }) => date < weightSheetDate).at(-1) ?? null : null;
+  const dayDatetime = (fallbackTime: string) => `${selected}T${selected === today ? tokyoParts(new Date()).time : fallbackTime}`;
 
   return (
     <>
-      {dayOpen && (
+      {dayAvailable && (
         <DaySheet
           key={selected}
           date={selected}
           isToday={selected === today}
-          graphStartDate={graphStartDate}
           records={byDate.get(selected) ?? []}
           urges={urgesByDate.get(selected) ?? []}
           weight={weightByDate.get(selected)}
           holdLabel={[calendarHoldLabel(holdsOnDay(selected, holds), Date.now() + timeOffset),
             failedHoldDays(holds).has(selected) && holdFailureLabel].filter(Boolean).join(" ・ ")}
-          initialForm={blankForm(`${selected}T${selected === today ? tokyoParts(new Date()).time : "23:00"}`)}
-          saving={save.isPending}
-          error={sheetError}
-          onSave={(f) => save.mutate(f)}
+          onAddRecord={() => openSheet("ととのいを追加", blankForm(dayDatetime("23:00")))}
           onEdit={editRecord}
           onEditUrge={editUrge}
           onAddUrge={() =>
             openUrgeSheet({
               id: null,
-              datetime: `${selected}T${selected === today ? tokyoParts(new Date()).time : "22:00"}`,
+              datetime: dayDatetime("22:00"),
               showDatetime: true,
             })
           }
-          onDeleteWeight={() => saveDayWeight.mutate({ date: selected, kg: null })}
+          onOpenWeight={() => openWeightSheet(selected)}
           onClose={closeDay}
         />
       )}
@@ -86,6 +85,7 @@ export function RecordOverlays({
           error={sheetError}
           onSave={(f) => save.mutate(f)}
           onDelete={sheet.form.id != null ? () => remove.mutate(sheet.form.id as number) : null}
+          returnToDay={dayOpen}
           onClose={closeRecord}
         />
       )}
@@ -99,21 +99,25 @@ export function RecordOverlays({
           error={urgeError}
           onPick={(level, datetime) => saveUrge.mutate({ dataset: effectiveMode, level, datetime, id: urgeSheet.form.id })}
           onDelete={urgeSheet.form.id != null ? () => removeUrge.mutate(urgeSheet.form.id as number) : null}
+          returnToDay={dayOpen}
           onClose={closeUrge}
         />
       )}
 
-      {weightSheetOpen && (
+      {weightSheetDate && (
         <WeightSheet
-          key={`${effectiveMode}-${today}`}
-          date={today}
-          initialKg={todayWeight ?? previousWeight?.kg ?? null}
-          todayKg={todayWeight}
-          previous={previousWeight}
-          saving={saveTodayWeight.isPending || deleteTodayWeight.isPending}
+          key={`${effectiveMode}-${weightSheetDate}`}
+          date={weightSheetDate}
+          isToday={weightSheetDate === today}
+          future={weightSheetDate > today}
+          initialKg={currentKg ?? previous?.kg ?? null}
+          recordedKg={currentKg}
+          previous={previous}
+          saving={saveWeight.isPending}
           error={weightError}
-          onSave={(kg) => saveTodayWeight.mutate(kg)}
-          onDelete={todayWeight != null ? () => deleteTodayWeight.mutate() : null}
+          onSave={(kg) => saveWeight.mutate({ date: weightSheetDate, kg })}
+          onDelete={currentKg != null ? () => saveWeight.mutate({ date: weightSheetDate, kg: null }) : null}
+          returnToDay={dayOpen}
           onClose={closeWeight}
         />
       )}

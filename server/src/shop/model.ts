@@ -1,6 +1,6 @@
 import type { ShopCategory } from "../record-companion";
 
-export type ShopStaff = { id: string; name: string };
+export type ShopStaff = { id: string; name: string; url?: string };
 export type ShopPreset = {
   id: string;
   name: string;
