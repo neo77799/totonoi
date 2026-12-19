@@ -19,12 +19,6 @@ export function useRecordData(data: Data | undefined, today: string) {
   const urges = useMemo(() => data?.urges ?? [], [data]);
   const weights = useMemo(() => data?.weights ?? [], [data]);
   const weightByDate = useMemo(() => new Map(weights.map((w) => [w.date, w.kg])), [weights]);
-  /* ホームの体重ボタン用：今日の分と、今日より前の最新（前回値の初期表示に使う） */
-  const todayWeight = weightByDate.get(today);
-  const previousWeight = useMemo(() => {
-    const past = weights.filter((w) => w.date < today);
-    return past[past.length - 1] ?? null;
-  }, [weights, today]);
   const byDate = useMemo(() => groupByDate(records), [records]);
   const urgesByDate = useMemo(() => groupByDate(urges), [urges]);
   const [clockRevision, updateClock] = useReducer((revision: number) => revision + 1, 0);
@@ -36,5 +30,5 @@ export function useRecordData(data: Data | undefined, today: string) {
     return () => window.clearTimeout(timer);
   }, [stats.nextWaitUpdate, clockRevision]);
 
-  return { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats };
+  return { records, urges, weights, weightByDate, byDate, urgesByDate, stats };
 }

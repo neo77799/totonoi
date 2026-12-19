@@ -6,7 +6,7 @@ export function useRecordSheets(weightByDate: Map<string, number>) {
   const [sheet, setSheet] = useState<{ title: string; subtitle?: string; form: FormState; key: number } | null>(null);
   const [urgeSheet, setUrgeSheet] = useState<{ form: UrgeFormState; key: number } | null>(null);
   const [urgeError, setUrgeError] = useState("");
-  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
+  const [weightSheetDate, setWeightSheetDate] = useState<string | null>(null);
   const [weightError, setWeightError] = useState("");
   const [sheetError, setSheetError] = useState("");
 
@@ -54,17 +54,17 @@ export function useRecordSheets(weightByDate: Map<string, number>) {
   const editUrge = (u: UrgeItem) =>
     openUrgeSheet({ id: u.id, datetime: localInputValue(new Date(u.occurredAt)), showDatetime: true });
 
-  const openWeightSheet = () => {
+  const openWeightSheet = (date: string) => {
     setWeightError("");
-    setWeightSheetOpen(true);
+    setWeightSheetDate(date);
   };
 
   return {
-    sheet, urgeSheet, weightSheetOpen, sheetError, urgeError, weightError,
+    sheet, urgeSheet, weightSheetDate, sheetError, urgeError, weightError,
     setSheetError, setUrgeError, setWeightError,
     openSheet, openUrgeSheet, openWeightSheet, formFromRecord, blankForm, editRecord, editUrge,
     closeRecord: () => setSheet(null),
     closeUrge: () => setUrgeSheet(null),
-    closeWeight: () => setWeightSheetOpen(false),
+    closeWeight: () => setWeightSheetDate(null),
   };
 }

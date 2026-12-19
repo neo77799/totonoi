@@ -92,12 +92,12 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
 
   const today = dateKey(new Date());
   const { monthCursor, selected, selectDay, dayOpen, setDayOpen, calendarCells, moveMonth, goToToday, view, setView } = useCalendar(today);
-  const { records, urges, weights, weightByDate, todayWeight, previousWeight, byDate, urgesByDate, stats } =
+  const { records, urges, weights, weightByDate, byDate, urgesByDate, stats } =
     useRecordData(query.data, today);
   const { mood, message, nextMessage, showReaction, clearReaction } = useTotomaru(stats, records, urges, weights, profile);
   const sheets = useRecordSheets(weightByDate);
   const {
-    sheet, urgeSheet, weightSheetOpen,
+    sheet, urgeSheet, weightSheetDate,
     setSheetError, setUrgeError, setWeightError,
     openSheet, openUrgeSheet, openWeightSheet, formFromRecord, blankForm, editRecord, editUrge,
     closeRecord, closeUrge, closeWeight,
@@ -107,7 +107,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const closeSettings = () => setSettingsOpen(false);
   const mutations = useRecordMutations({
     effectiveMode, today, invalidate, showToast, showReaction, clearReaction,
-    closeDay, closeRecord, closeUrge, closeWeight,
+    closeRecord, closeUrge, closeWeight,
     setSheetError, setUrgeError, setWeightError, confirmHold: confirm,
   });
   const { undoUrge, stamp, undoStamp } = mutations;
@@ -147,7 +147,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const ready = query.data;
   const homeVisible = tab === "home" && !!ready;
   const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !profileOpen && !dayOpen &&
-    !sheet && !urgeSheet && !weightSheetOpen && !historyOpen;
+    !sheet && !urgeSheet && !weightSheetDate && !historyOpen;
   const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, manual: profile.checkIn === "manual", invalidateRecords: invalidate,
     canOpen: homeAvailable && support.isSuccess && !support.data?.sessions.some((session) => session.state === "running") });
   const showProfileIntro = !profile.introduced && homeAvailable && !daily.dialogVisible;
@@ -207,7 +207,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               onNextMessage={nextMessage}
               onStamp={() => stamp.mutate({ dataset: effectiveMode, requestKey: crypto.randomUUID() })}
               onAddUrge={recordUrgeNow}
-              onAddWeight={openWeightSheet}
+              onAddWeight={() => openWeightSheet(today)}
               timer={pendingTimer}
               onOpenTimer={() => { setSupportEntry("timer"); setTab("support"); }}
               onOpenHistory={() => { setTab("calendar"); setHistoryOpen(true); }}
@@ -313,7 +313,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         <RecordOverlays effectiveMode={effectiveMode} today={today} selected={selected} dayOpen={dayOpen} closeDay={closeDay}
           historyOpen={(tab === "calendar" || tab === "support") && historyOpen} onCloseHistory={() => setHistoryOpen(false)}
           records={records} byDate={byDate} urgesByDate={urgesByDate} weightByDate={weightByDate}
-          todayWeight={todayWeight} previousWeight={previousWeight} holds={holds} timeOffset={timeOffset}
+          weights={weights} holds={holds} timeOffset={timeOffset}
           graphStartDate={query.data?.graphStartDate ?? null}
           sheets={sheets} mutations={mutations} />
       </div>

@@ -11,15 +11,16 @@ import { EstimatedMinutesField } from "./EstimatedMinutesField";
 import { ALL_METHODS, METHODS_PARTNER, METHODS_SELF } from "./labels";
 import type { FormState } from "./types";
 
-/* 記録フォームの入力部品（編集シートと、その日のシートで共通） */
 export function RecordFormFields({
   form,
   set,
   idPrefix,
+  startWithDetailsClosed = false,
 }: {
   form: FormState;
   set: (patch: Partial<FormState>) => void;
   idPrefix: string;
+  startWithDetailsClosed?: boolean;
 }) {
   const { items, loading, failed } = useOtomo();
   const showOtomo = allowsOtomo(form.partner);
@@ -35,7 +36,7 @@ export function RecordFormFields({
     form.pleasure != null ||
     form.weight.trim() !== "" ||
     form.memo.trim() !== "";
-  const [detailsOpen, setDetailsOpen] = useState(hasDetails);
+  const [detailsOpen, setDetailsOpen] = useState(!startWithDetailsClosed && hasDetails);
   const isFuture = form.datetime > localInputValue(new Date());
   return (
     <>
