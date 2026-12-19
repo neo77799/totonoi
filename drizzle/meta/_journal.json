@@ -113,6 +113,13 @@
       "when": 1797694000000,
       "tag": "0016_graph_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797780400000,
+      "tag": "0017_weekly_reviews",
+      "breakpoints": true
     }
   ]
 }

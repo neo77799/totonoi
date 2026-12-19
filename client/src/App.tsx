@@ -255,7 +255,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           )}
 
           {tab === "graph" && ready && (
-            <GraphScreen records={records} urges={urges} weights={weights} today={today}
+            <GraphScreen mode={effectiveMode} records={records} urges={urges} weights={weights} today={today}
               startDate={query.data?.graphStartDate ?? null} onSettings={() => setSettingsOpen("graph")}
               support={support.data} counseling={counseling.data} serverNow={Date.now() + timeOffset}
               onRetrySupport={support.isError ? () => void support.refetch() : undefined}

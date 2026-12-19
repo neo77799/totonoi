@@ -151,3 +151,13 @@ export const graphSettings = sqliteTable("graph_settings", {
   dataset: text("dataset", { enum: ["prod", "test"] }).primaryKey(),
   startDate: text("start_date"),
 });
+
+export const weeklyReviews = sqliteTable("weekly_reviews", {
+  dataset: text("dataset", { enum: ["prod", "test"] }).notNull(),
+  weekStart: text("week_start").notNull(),
+  weekEnd: text("week_end").notNull(),
+  body: text("body").notNull(),
+  totomaruComment: text("totomaru_comment").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [primaryKey({ columns: [table.dataset, table.weekStart] })]);

@@ -4,6 +4,7 @@ import * as schema from "../schema";
 import { testPresetField } from "./contract";
 import { initializeTestSamples, restoreTestSamples } from "./seed";
 import { requireDataset } from "../deployment";
+import { rotateVerificationGeneration } from "../weekly-review/verification";
 
 export const testDataActions = {
   seedTestData: defineAction({
@@ -38,6 +39,8 @@ export const testDataActions = {
         await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
         await tx.delete(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "test"));
         await tx.delete(schema.shopBook).where(eq(schema.shopBook.dataset, "test"));
+        await tx.delete(schema.weeklyReviews).where(eq(schema.weeklyReviews.dataset, "test"));
+        await rotateVerificationGeneration(tx);
         await restoreTestSamples(tx, preset);
       });
       ctx.invalidateQueries();
