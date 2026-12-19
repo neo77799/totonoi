@@ -100,7 +100,7 @@ export function HomeScreen({
   const activeHold = hold?.status === "active" && hold.deadline > now ? hold : undefined;
   const timerBlocked = !!activeHold && !timer;
   const timerLabel = timer?.state === "running" ? "計測に戻る"
-    : timer?.state === "stopped" ? "計測結果を確認" : "タイマーではかる";
+    : timer?.state === "stopped" ? "計測結果を確認" : "ととのいタイマー";
   const currentTime = Date.now() + timeOffset;
   const todayUrgeAverage = dailyUrgeAverage(urges.filter(({ occurredAt }) => {
     const date = new Date(occurredAt);
@@ -115,14 +115,15 @@ export function HomeScreen({
       <section aria-label="記録する" className="space-y-2">
         <StampControl active={Boolean(activeHold)} stamping={stamping} stampedToday={stats.todayCount > 0} onStamp={onStamp} />
         <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={onOpenTimer} disabled={timerBlocked} aria-labelledby="home-timer-label"
+          <button type="button" onClick={onOpenTimer} disabled={timerBlocked} aria-label={timerLabel}
             aria-describedby={timerBlocked ? "home-timer-hint" : undefined}
             className={`${control} bg-[var(--surface)] disabled:opacity-70 ${timer ? "text-[var(--mint-deep)]" : ""}`}>
             <svg width="19" height="19" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="14" r="7" /><path d="M10 3h4m-2 8v3l2 1.5M17.5 7.5l1.5-1.5" />
             </svg>
-            <span id="home-timer-label" className={timer ? undefined : "max-[359px]:sr-only"}>{timerLabel}</span>
-            {!timer && <span aria-hidden="true" className="min-[360px]:hidden">タイマー</span>}
+            <span aria-hidden="true">{timer ? timerLabel : (
+              <><span className="inline-block">ととのい</span><span className="inline-block">タイマー</span></>
+            )}</span>
           </button>
           <button type="button" onClick={onAddUrge} className={`${control} bg-[var(--surface)] text-[var(--flame-ink)]`}>
             <span className="shrink-0"><FlameIcon size={19} /></span>
