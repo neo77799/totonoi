@@ -125,16 +125,16 @@ function ShopBookDetail({ shop, records, onEdit, onNewRecord, onEditRecord }: {
     </div>
     <section className="grid gap-1 border-t border-[var(--border)] pt-3">
       <header className="flex items-center justify-between gap-2">
-        <h3 className="font-bold">お相手</h3>
+        <h3 className="font-bold">おもてなし係</h3>
         {profile.staff.length < 100 && <button type="button" className={shopButton} onClick={() =>
-          onEdit({ kind: "staff", entry: shop, item: { id: crypto.randomUUID(), name: "" } })}>お相手を追加</button>}
+          onEdit({ kind: "staff", entry: shop, item: { id: crypto.randomUUID(), name: "" } })}>おもてなし係を追加</button>}
       </header>
       {profile.staff.length > 0 && <ul className="divide-y divide-[var(--border)]">
         {profile.staff.map((item) => {
           const staffUrl = item.url ? shopWebUrl(item.url) : null;
           return <li key={item.id} className="flex flex-wrap items-center gap-x-2 py-1">
             <button type="button" className="flex min-h-11 min-w-0 flex-1 basis-28 items-center justify-between gap-2 py-2 text-left text-sm"
-              aria-label={`お相手「${item.name}」を編集`} onClick={() => onEdit({ kind: "staff", entry: shop, item })}>
+              aria-label={`おもてなし係「${item.name}」を編集`} onClick={() => onEdit({ kind: "staff", entry: shop, item })}>
               <span className="min-w-0 break-words">{item.name}</span><span aria-hidden="true">›</span>
             </button>
             {staffUrl && <a className={shopButton + " inline-flex items-center"} href={staffUrl} target="_blank" rel="noreferrer noopener"

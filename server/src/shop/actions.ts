@@ -38,7 +38,7 @@ export const shopActions = {
     },
   }),
   saveShopEntry: defineAction({
-    description: "指定したデータ区分のおみせとお相手・コースを保存します。",
+    description: "指定したデータ区分のおみせとおもてなし係・コースを保存します。",
     request: z.object({ dataset, id, revision: z.number().int().nonnegative(), profile }),
     response: entry,
     async handler(ctx, args) {
@@ -52,13 +52,13 @@ export const shopActions = {
       const presetIds = new Set(profile.presets.map((item) => item.id));
       if (staffIds.size !== profile.staff.length || presetIds.size !== profile.presets.length ||
         profile.presets.some((item) => item.staffId && !staffIds.has(item.staffId))) {
-        throw new Error("お相手とプリセットを確認してください。");
+        throw new Error("おもてなし係とプリセットを確認してください。");
       }
       const staff = profile.staff.map(({ url: source, ...person }) => {
         if (!source) return person;
         const url = shopWebUrl(source);
-        if (!url) throw new Error("お相手のWebページは http または https のURLを入力してください。");
-        if (url.length > 500) throw new Error("お相手のWebページのURLは500文字以内で入力してください。");
+        if (!url) throw new Error("おもてなし係のWebページは http または https のURLを入力してください。");
+        if (url.length > 500) throw new Error("おもてなし係のWebページのURLは500文字以内で入力してください。");
         return { ...person, url };
       });
       const db = database(ctx);
