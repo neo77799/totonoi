@@ -7,7 +7,9 @@ import { Totomaru } from "../mascot/Totomaru";
 import type { Mood } from "../mascot/types";
 import { HomeHistory } from "./HomeHistory";
 import { HomeOverview } from "./HomeOverview";
+import { dateKey } from "../records/dates";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
+import { dailyUrgeAverage } from "../records/urgeAverage";
 import type { Stats } from "../stats/calculateStats";
 import { RestEntry } from "../support/rest/RestEntry";
 import { formatSupportDate, remaining, type Hold, type Session } from "../support/model";
@@ -99,7 +101,13 @@ export function HomeScreen({
   const timerBlocked = !!activeHold && !timer;
   const timerLabel = timer?.state === "running" ? "計測に戻る"
     : timer?.state === "stopped" ? "計測結果を確認" : "タイマーではかる";
-  const control = "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2 text-left text-xs font-bold leading-snug transition active:scale-[0.98] sm:min-h-14 sm:gap-2 sm:text-sm";
+  const currentTime = Date.now() + timeOffset;
+  const todayUrgeAverage = dailyUrgeAverage(urges.filter(({ occurredAt }) => {
+    const date = new Date(occurredAt);
+    return date.getTime() <= currentTime && dateKey(date) === today;
+  }));
+  const measuredToday = weights.some(({ date }) => date === today);
+  const control = "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-[var(--border)] px-1.5 py-2 text-left text-xs font-bold leading-snug transition active:scale-[0.98] sm:min-h-14 sm:gap-2 sm:text-sm";
 
   return (
     <div className="space-y-3 pt-3">
@@ -109,24 +117,34 @@ export function HomeScreen({
         <div className="grid grid-cols-3 gap-2">
           <button type="button" onClick={onOpenTimer} disabled={timerBlocked} aria-labelledby="home-timer-label"
             aria-describedby={timerBlocked ? "home-timer-hint" : undefined}
-            className={`${control} disabled:opacity-70 ${timer ? "text-[var(--mint-deep)]" : ""}`}>
+            className={`${control} bg-[var(--surface)] disabled:opacity-70 ${timer ? "text-[var(--mint-deep)]" : ""}`}>
             <svg width="19" height="19" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="14" r="7" /><path d="M10 3h4m-2 8v3l2 1.5M17.5 7.5l1.5-1.5" />
             </svg>
             <span id="home-timer-label" className={timer ? undefined : "max-[359px]:sr-only"}>{timerLabel}</span>
             {!timer && <span aria-hidden="true" className="min-[360px]:hidden">タイマー</span>}
           </button>
-          <button type="button" onClick={onAddUrge} className={`${control} text-[var(--flame-ink)]`}>
+          <button type="button" onClick={onAddUrge} className={`${control} bg-[var(--surface)] text-[var(--flame-ink)]`}>
             <span className="shrink-0"><FlameIcon size={19} /></span>
             <span>
               <span className="block">ほてほて</span>
-              {stats.todayUrgeLevel != null && <span className="block whitespace-nowrap text-[10px] font-medium">今日 Lv{stats.todayUrgeLevel}</span>}
+              {todayUrgeAverage != null && <span className="block whitespace-nowrap text-[10px] font-medium">平均 Lv{todayUrgeAverage}</span>}
             </span>
           </button>
-          <button type="button" onClick={onAddWeight} aria-label="体重を記録" className={`${control} text-[var(--mint-deep)]`}>
+          <button type="button" onClick={onAddWeight} aria-label="体重を記録" aria-describedby="home-weight-status"
+            className={`${control} text-[var(--mint-deep)] ${measuredToday ? "bg-[var(--mint-soft)]" : "bg-[var(--surface)]"}`}>
             <span className="shrink-0"><ScaleIcon size={19} /></span>
-            <span aria-hidden="true" className="max-[359px]:hidden">体重を記録</span>
-            <span aria-hidden="true" className="min-[360px]:hidden">体重</span>
+            <span>
+              <span aria-hidden="true" className="max-[359px]:hidden">体重を記録</span>
+              <span aria-hidden="true" className="min-[360px]:hidden">体重</span>
+              <span id="home-weight-status" className={`flex items-center gap-0.5 whitespace-nowrap text-[10px] ${measuredToday ? "font-bold" : "font-medium text-[var(--dim)]"}`}>
+                {measuredToday && <svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none"
+                  stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m2.5 6 2 2L9.5 3" />
+                </svg>}
+                {measuredToday ? "計測済み" : "未計測"}
+              </span>
+            </span>
           </button>
         </div>
         {activeHold && (
