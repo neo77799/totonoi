@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { CrayonHeart, ScaleIcon } from "../components/markers";
 import { fmtDate, fmtShortDate } from "../records/dates";
 import type { WeightItem } from "../records/types";
@@ -5,39 +6,83 @@ import type { Stats } from "../stats/calculateStats";
 import { splitWeightTimeline } from "../stats/weightTimeline";
 
 const DAY_MS = 86_400_000;
+const CHART_PADDING = 6;
+const SPARSE_MARKER_LIMIT = 12;
 
-function WeightTrend({ measurements }: { measurements: { timestamp: number; kg: number }[] }) {
+type Measurement = { timestamp: number; kg: number };
+
+function trailingWeightAverage(segment: Measurement[]) {
+  let start = 0;
+  let total = 0;
+  return segment.map(({ timestamp, kg }, index) => {
+    total += kg;
+    let oldest = segment[start];
+    while (oldest && timestamp - oldest.timestamp >= 7 * DAY_MS) {
+      total -= oldest.kg;
+      oldest = segment[++start];
+    }
+    return { timestamp, kg: total / (index - start + 1) };
+  });
+}
+
+function WeightTrend({ measurements }: { measurements: Measurement[] }) {
+  const chart = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    if (!chart.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(chart.current);
+    return () => observer.disconnect();
+  }, []);
+
   const first = measurements[0];
   const last = measurements.at(-1);
-  if (!first || !last || first.timestamp === last.timestamp) return null;
-  const values = measurements.map(({ kg }) => kg);
+  const canPlot = first && last && first.timestamp !== last.timestamp
+    && size.width > 2 * CHART_PADDING && size.height > 2 * CHART_PADDING;
+  const x = (time: number) => CHART_PADDING + ((time - (first?.timestamp ?? 0))
+    / ((last?.timestamp ?? 0) - (first?.timestamp ?? 0))) * (size.width - 2 * CHART_PADDING);
+  const segments = splitWeightTimeline(measurements);
+  const dense = measurements.length > SPARSE_MARKER_LIMIT || (canPlot && measurements.some((point, index) => {
+    const previous = measurements[index - 1];
+    return previous && x(point.timestamp) - x(previous.timestamp) < 8;
+  }));
+  const lines = dense ? segments.map(trailingWeightAverage) : segments;
+  const values = lines.flatMap((segment) => segment.map(({ kg }) => kg));
   const min = Math.min(...values);
   const max = Math.max(...values);
   const center = (min + max) / 2;
   const range = Math.max(max - min, 0.5);
-  const x = (time: number) => 7 + ((time - first.timestamp) / (last.timestamp - first.timestamp)) * 146;
-  const y = (kg: number) => 37 - ((kg - center) / range) * 44;
-  const baseline = 68;
+  const baseline = size.height - CHART_PADDING;
+  const y = (kg: number) => size.height / 2 - ((kg - center) / range) * (size.height - 3 * CHART_PADDING);
+  const markers = dense ? lines.flatMap((segment) =>
+    segment.length === 1 ? segment : segment.filter((point) => point.timestamp === last?.timestamp)) : measurements;
 
   return (
-    <svg role="img" aria-label={`体重の推移、直近90日で${measurements.length}件`}
-      viewBox="0 0 160 76" className="h-full max-h-32 min-h-16 w-full min-w-0 text-[var(--mint-deep)]">
-      {splitWeightTimeline(measurements).map((segment) => {
-        const start = segment[0];
-        const end = segment.at(-1);
-        if (!start || !end || start === end) return null;
-        const line = segment.map(({ timestamp, kg }) => `${x(timestamp)},${y(kg)}`).join(" ");
-        return (
-          <g key={start.timestamp}>
-            <polygon fill="currentColor" fillOpacity=".14" points={`${x(start.timestamp)},${baseline} ${line} ${x(end.timestamp)},${baseline}`} />
-            <polyline fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" points={line} />
-          </g>
-        );
-      })}
-      {measurements.map(({ timestamp, kg }) => (
-        <circle key={timestamp} cx={x(timestamp)} cy={y(kg)} r="3.5" fill="currentColor" stroke="var(--surface)" strokeWidth="1" />
-      ))}
-    </svg>
+    <div className="w-full min-w-0">
+      {dense && <p className="pr-1 text-right text-[10px] leading-4 font-medium text-[var(--dim)]">7日移動平均</p>}
+      <svg ref={chart} role="img" aria-label={`体重の推移、直近90日で${measurements.length}件${dense ? "、7日移動平均" : ""}`}
+        className="block h-20 w-full min-w-0 text-[var(--mint-deep)] sm:h-28">
+        {canPlot && lines.map((segment) => {
+          const start = segment[0];
+          const end = segment.at(-1);
+          if (!start || !end || start === end) return null;
+          const line = segment.map(({ timestamp, kg }) => `${x(timestamp)},${y(kg)}`).join(" ");
+          return (
+            <g key={start.timestamp}>
+              <polygon fill="currentColor" fillOpacity={dense ? 0.08 : 0.14} points={`${x(start.timestamp)},${baseline} ${line} ${x(end.timestamp)},${baseline}`} />
+              <polyline fill="none" stroke="currentColor" strokeWidth={dense ? 1.5 : 2} strokeLinecap="round" strokeLinejoin="round" points={line} />
+            </g>
+          );
+        })}
+        {canPlot && markers.map(({ timestamp, kg }) => (
+          <circle key={timestamp} cx={x(timestamp)} cy={y(kg)} r={timestamp === last.timestamp ? 3.25 : 2.75}
+            fill="currentColor" stroke="var(--surface)" strokeWidth="0.75" />
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -57,7 +102,7 @@ export function HomeOverview({ today, weights, stats }: { today: string; weights
         </h2>
         <time dateTime={today} className="shrink-0 text-xs font-medium text-[var(--dim)] sm:text-sm">{fmtDate(today)}</time>
       </div>
-      <div className={`grid items-center gap-3 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 sm:gap-5 sm:px-6 sm:py-5 ${showTrend ? "grid-cols-2" : ""}`}>
+      <div className={`grid items-center gap-3 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 sm:gap-5 sm:px-6 sm:py-5 ${showTrend ? "grid-cols-[minmax(max-content,1fr)_minmax(0,2fr)]" : ""}`}>
         <div className={showTrend ? "min-w-0" : "text-center"}>
           <p className={`flex items-center gap-1.5 text-sm font-bold sm:text-lg ${showTrend ? "" : "justify-center"}`}>
             <span className="grid size-7 shrink-0 place-items-center rounded-[10px] bg-[var(--mint-soft)] sm:size-9"><ScaleIcon size={19} /></span>
@@ -73,7 +118,7 @@ export function HomeOverview({ today, weights, stats }: { today: string; weights
           ) : <p className="mt-2 pb-1 text-sm text-[var(--dim)]">まだ体重の記録はありません。</p>}
         </div>
         {showTrend && (
-          <div className="min-w-0 self-stretch border-l border-[var(--border)] pl-2 sm:pl-4">
+          <div className="flex min-w-0 items-center self-stretch border-l border-[var(--border)] pl-2 sm:pl-4">
             <WeightTrend measurements={recent} />
           </div>
         )}
