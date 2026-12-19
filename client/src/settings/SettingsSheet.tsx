@@ -5,10 +5,11 @@ import type { Profile } from "../profile/model";
 import { ProfileSettings, UnansweredProfileQuestions } from "../profile/ProfileForms";
 import { secondaryButton } from "../support/model";
 import { OtomoSettings } from "./OtomoSettings";
+import { GraphSettings } from "./GraphSettings";
 import { TestPresetSettings } from "./TestPresetSettings";
 import { appearanceChoices, type Appearance } from "./useAppearance";
 
-const titles = { top: "設定", profile: "ととまるの設定", questions: "未回答の質問", test: "検証ツール", otomo: "おともを整える" };
+const titles = { top: "設定", profile: "ととまるの設定", questions: "未回答の質問", test: "検証ツール", otomo: "おともを整える", graph: "グラフ" };
 type SettingsPage = keyof typeof titles;
 
 function SettingsLink({ children, value, onOpen, verification }: {
@@ -35,6 +36,9 @@ export function SettingsSheet({
   testResetError,
   onReset,
   onClose,
+  initialPage,
+  graphStartDate,
+  today,
 }: {
   mode: Mode;
   appearance: Appearance;
@@ -47,8 +51,11 @@ export function SettingsSheet({
   testResetError: string;
   onReset: (preset: TestPresetId) => void;
   onClose: () => void;
+  initialPage?: "top" | "graph";
+  graphStartDate: string | null;
+  today: string;
 }) {
-  const [page, setPage] = useState<SettingsPage>("top");
+  const [page, setPage] = useState<SettingsPage>(initialPage ?? "top");
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<SettingsPage | undefined>(undefined);
@@ -82,7 +89,7 @@ export function SettingsSheet({
     const trigger = label && Array.from(panel.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])
       .find((button) => button.textContent?.trim().startsWith(label));
     if (trigger) trigger.focus();
-    else if (page === "top" || page === "profile" || page === "test") heading.current?.focus();
+    else if (page === "top" || page === "profile" || page === "test" || page === "graph") heading.current?.focus();
   }, [page]);
 
   function back() {
@@ -146,11 +153,13 @@ export function SettingsSheet({
                   ととまるの設定
                 </SettingsLink>
                 <SettingsLink onOpen={() => setPage("otomo")}>おともを整える</SettingsLink>
+                <SettingsLink value={graphStartDate?.replaceAll("-", "/") ?? "開始日未設定"} onOpen={() => setPage("graph")}>グラフ</SettingsLink>
               </div>
               {mode === "test" && <SettingsLink verification onOpen={() => setPage("test")}>検証ツール</SettingsLink>}
             </>}
             {page === "profile" && <ProfileSettings profile={profile} onChange={onProfile} onSetup={onProfileSetup} onQuestions={() => setPage("questions")} />}
             {page === "questions" && <UnansweredProfileQuestions profile={profile} onAnswer={onProfile} onDone={back} />}
+            {page === "graph" && <GraphSettings mode={mode} startDate={graphStartDate} today={today} onSaved={onClose} />}
             {page === "test" && mode === "test" && <TestPresetSettings current={testPreset} resetting={resetting} error={testResetError} onReset={onReset} />}
           </div>
         </fieldset>

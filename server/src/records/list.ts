@@ -2,6 +2,7 @@ import { defineAction, z } from "@hatch/space-sdk";
 import { and, asc, eq } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import { requireDataset } from "../deployment";
+import { readGraphStartDate } from "../graph-settings";
 import * as schema from "../schema";
 import type { SupportDatabase } from "../support/database";
 import { dataset } from "../action-fields";
@@ -39,6 +40,7 @@ export const recordListActions = {
       counts: z.object({ prod: z.number(), test: z.number() }),
       hasProdData: z.boolean(),
       testPreset: testPresetField,
+      graphStartDate: z.iso.date().nullable(),
     }),
     async handler(ctx, args) {
       requireDataset(args.dataset);
@@ -81,6 +83,7 @@ export const recordListActions = {
         weights: ws.map((w) => ({ date: w.date, kg: w.kg })),
         counts,
         hasProdData,
+        graphStartDate: await readGraphStartDate(db, args.dataset),
         testPreset: args.dataset === "test" ? await readTestPreset(db) : "standard",
       };
     },

@@ -5,6 +5,7 @@ import { database, type SupportDatabase } from "../support/database";
 import { dataset, id, rank, type Dataset } from "../action-fields";
 import { DAILY_CLAIM_LEASE_MS, DAILY_INTENTIONS, dailyCheckInDay, jstCalendarDay } from "./day";
 import { requireDataset } from "../deployment";
+import { initializeGraphStartDate } from "../graph-settings";
 
 const dayKey = z.iso.date();
 const intention = z.enum(DAILY_INTENTIONS);
@@ -121,6 +122,7 @@ export const dailyActions = {
           const dayStart = Date.parse(`${saved.day}T06:00:00+09:00`);
           const time = Math.max(dayStart, Math.min(now, Date.parse(args.urge.occurredAt)));
           await tx.insert(urges).values({ dataset: args.dataset, occurredAt: new Date(time), level: args.urge.level });
+          await initializeGraphStartDate(tx, args.dataset, new Date(time), now);
         }
         if (args.weight) {
           if (args.weight.date < saved.day || args.weight.date > jstCalendarDay(now)) {

@@ -3,6 +3,7 @@ import { counselingActions } from "./counseling/actions";
 import { counselingChatActions } from "./counseling/chat";
 import { dailyActions } from "./daily/actions";
 import { deploymentActions } from "./deployment";
+import { graphSettingsActions } from "./graph-settings";
 import { otomoActions } from "./otomo-settings";
 import { recordActions } from "./records/actions";
 import { recordListActions } from "./records/list";
@@ -14,6 +15,7 @@ import { weightActions } from "./weights";
 
 export const Actions = {
   ...deploymentActions,
+  ...graphSettingsActions,
   ...counselingActions,
   ...counselingChatActions,
   ...dailyActions,

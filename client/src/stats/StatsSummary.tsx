@@ -1,7 +1,7 @@
 import { FlameIcon } from "../components/markers";
 import type { Stats } from "./calculateStats";
 
-export function StatsSummary({ stats, monthUrges }: { stats: Stats; monthUrges: number }) {
+export function StatsSummary({ stats, monthUrges, startDate }: { stats: Stats; monthUrges: number; startDate: string | null }) {
   return (
     <section aria-label="これまでのまとめ" className="mt-4 border-y border-[var(--border)] px-1 py-4">
       <h2 className="font-bold">これまでのまとめ</h2>
@@ -21,10 +21,10 @@ export function StatsSummary({ stats, monthUrges }: { stats: Stats; monthUrges: 
         <h3 className="mt-3 mb-1 text-sm font-bold text-[var(--selected-ink)]">ととのい</h3>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           {[
-            ["全期間", `${stats.total} 回`],
+            [startDate ? "開始日以降" : "全期間", `${stats.total} 件`],
             ["今月（途中）", `${stats.monthCount} 回`],
             ["平均ペース", stats.avgGap == null ? "—" : `${stats.avgGap.toFixed(1)} 日ごと`],
-            ["週あたり（28日）", `${stats.perWeek.toFixed(1)} 回`],
+            ["週あたり（28日）", stats.perWeek == null ? "—" : `${stats.perWeek.toFixed(1)} 回`],
             ["最長ブランク", stats.longestGap == null ? "—" : `${stats.longestGap} 日`],
             ["前回から", stats.sinceLast == null ? "—" : stats.sinceLast === 0 ? "今日" : `${stats.sinceLast} 日`],
             ["じぶんで", `${stats.selfCount} 回`],
@@ -39,7 +39,7 @@ export function StatsSummary({ stats, monthUrges }: { stats: Stats; monthUrges: 
           ))}
         </dl>
         <h3 className="mt-4 mb-1 flex items-center gap-1.5 text-sm font-bold text-[var(--flame-ink)]">
-          <FlameIcon size={16} />ほてほて <span className="text-xs font-normal text-[var(--dim)]">全期間</span>
+          <FlameIcon size={16} />ほてほて <span className="text-xs font-normal text-[var(--dim)]">{startDate ? "開始日以降" : "全期間"}</span>
         </h3>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           {[

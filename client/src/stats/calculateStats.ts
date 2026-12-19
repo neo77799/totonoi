@@ -10,6 +10,7 @@ export function calculateStats(
   byDate: Map<string, RecordItem[]>,
   today: string,
   now = Date.now(),
+  startDate?: string,
 ) {
   const distinctDays = [...byDate.keys()].sort();
   const lastDay = distinctDays[distinctDays.length - 1];
@@ -30,7 +31,8 @@ export function calculateStats(
     return total + (daysAgo >= 0 && daysAgo < 28 ? byDate.get(date)?.length ?? 0 : 0);
   }, 0);
   const firstDay = distinctDays[0];
-  const spanDays = firstDay ? Math.min(28, Math.max(7, diffDays(firstDay, today) + 1)) : 28;
+  const spanDays = startDate ? Math.min(28, diffDays(startDate, today) + 1)
+    : firstDay ? Math.min(28, Math.max(7, diffDays(firstDay, today) + 1)) : 28;
   const amounts = records.map((r) => r.amount).filter((v): v is number => v != null);
   const pleasures = records.map((r) => r.pleasure).filter((v): v is number => v != null);
   const selfCount = records.filter((r) => r.partner === "self").length;
@@ -42,7 +44,7 @@ export function calculateStats(
     gaps,
     avgGap,
     longestGap,
-    perWeek: last28 / (spanDays / 7),
+    perWeek: spanDays < 7 ? null : last28 / (spanDays / 7),
     avgAmount: average(amounts),
     avgPleasure: average(pleasures),
     selfCount,

@@ -7,6 +7,7 @@ import { RecordFormFields } from "../RecordFormFields";
 import { TimelineList } from "../TimelineList";
 import { buildTimeline } from "../timeline";
 import type { FormState, RecordItem, UrgeItem } from "../types";
+import { PastRecordNotice } from "./PastRecordNotice";
 
 /* ---------- その日のシート（日付タップで直接開く） ---------- */
 /* 記録がない日はそのまま記録フォーム、ある日は一覧の下に追加フォームを同居させる。
@@ -14,6 +15,7 @@ import type { FormState, RecordItem, UrgeItem } from "../types";
 export function DaySheet({
   date,
   isToday,
+  graphStartDate,
   records,
   urges,
   weight,
@@ -30,6 +32,7 @@ export function DaySheet({
 }: {
   date: string;
   isToday: boolean;
+  graphStartDate: string | null;
   records: RecordItem[];
   urges: UrgeItem[];
   weight: number | undefined;
@@ -75,6 +78,7 @@ export function DaySheet({
             <p className="mb-4 text-sm text-[var(--dim)]">この日はまだ記録がありません。そのまま記録できます。</p>
           )}
           <RecordFormFields form={form} set={set} idPrefix="day" />
+          <PastRecordNotice datetime={form.datetime} startDate={graphStartDate} />
           {weight != null && (
             <div className="text-center">
               <button

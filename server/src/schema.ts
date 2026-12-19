@@ -146,3 +146,8 @@ export const shopBook = sqliteTable("shop_book", {
   revision: integer("revision").notNull(),
   profile: text("profile", { mode: "json" }).$type<ShopProfile>().notNull(),
 }, (t) => [primaryKey({ columns: [t.dataset, t.id] })]);
+
+export const graphSettings = sqliteTable("graph_settings", {
+  dataset: text("dataset", { enum: ["prod", "test"] }).primaryKey(),
+  startDate: text("start_date"),
+});

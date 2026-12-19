@@ -8,12 +8,12 @@ import { SupportReview, TotonoiReview } from "./charts/ReviewCharts";
 import { RhythmCharts } from "./charts/RhythmCharts";
 import { UrgeCharts } from "./charts/UrgeCharts";
 import { WeightChart } from "./charts/WeightChart";
-import type { Stats } from "./calculateStats";
+import { graphScope } from "./graphScope";
 import { graphRange, inRange, type RangeDays } from "./reviewData";
 import { StatsSummary } from "./StatsSummary";
 import { useChartData } from "./useChartData";
 
-type Source = { records: RecordItem[]; urges: UrgeItem[]; weights: WeightItem[]; today: string; stats: Stats };
+type Source = { records: RecordItem[]; urges: UrgeItem[]; weights: WeightItem[]; today: string };
 
 const categories = {
   rhythm: "体重・これまでのまとめ",
@@ -25,7 +25,9 @@ type Category = keyof typeof categories;
 const ranges = [7, 30, 90, "all"] as const;
 const rangeLabel = (days: RangeDays) => days === "all" ? "全期間" : `直近${days}日`;
 
-export function GraphScreen({ records, urges, weights, today, stats, support, counseling, serverNow, onRetrySupport, onRetryCounseling }: Source & {
+export function GraphScreen({ records, urges, weights, today, startDate, onSettings, support, counseling, serverNow, onRetrySupport, onRetryCounseling }: Source & {
+  startDate: string | null;
+  onSettings: () => void;
   support?: SupportData;
   counseling?: readonly CounselingEntry[];
   serverNow?: number;
@@ -34,9 +36,14 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
 }) {
   const [category, setCategory] = useState<Category>("rhythm");
   const [days, setDays] = useState<RangeDays>(30);
-  const range = graphRange(today, days);
-  const period = rangeLabel(days);
+  const [showPast, setShowPast] = useState(false);
   const now = serverNow ?? Date.now();
+  const scope = graphScope(records, urges, today, startDate, now);
+  const requestedRange = graphRange(today, days);
+  const range = startDate && !showPast && category === "review"
+    ? { ...requestedRange, start: Math.max(requestedRange.start, Date.parse(`${startDate}T00:00:00+09:00`)) }
+    : requestedRange;
+  const period = category === "review" && startDate && !showPast && days === "all" ? "集計の開始日以降" : rangeLabel(days);
   return (
     <div className="mt-4 min-w-0" aria-label="グラフ">
       <section aria-label="グラフの表示設定" className="border-b border-[var(--border)] px-1 pb-4">
@@ -50,6 +57,17 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
             </button>
           ))}
         </div>
+        {(category === "rhythm" || category === "review") && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={onSettings} className="min-h-11 rounded-xl bg-[var(--surface-soft)] px-3 text-xs font-bold">
+              {startDate ? `集計の開始日 ${startDate.replaceAll("-", "/")}` : "集計の開始日を設定"}
+            </button>
+            {startDate && <label className="flex min-h-11 items-center gap-2 text-xs font-bold">
+              <input type="checkbox" checked={showPast} onChange={(event) => setShowPast(event.target.checked)} />
+              過去の記録も表示
+            </label>}
+          </div>
+        )}
         {category !== "rhythm" && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-xs font-bold">
@@ -58,7 +76,9 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
                 const next = event.target.value;
                 setDays(ranges.find((range) => String(range) === next) ?? 30);
               }} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">
-                {ranges.map((range) => <option key={range} value={range}>{rangeLabel(range)}</option>)}
+                {ranges.map((range) => <option key={range} value={range}>
+                  {category === "review" && startDate && !showPast && range === "all" ? "開始日以降すべて" : rangeLabel(range)}
+                </option>)}
               </select>
             </label>
             {Number.isFinite(range.start) && (
@@ -74,7 +94,8 @@ export function GraphScreen({ records, urges, weights, today, stats, support, co
       {category === "counseling" && (counseling
         ? <CounselingReview entries={counseling} range={range} period={period} />
         : <GraphStatus onRetry={onRetryCounseling} />)}
-      {category === "rhythm" && <RhythmReview records={records} urges={urges} weights={weights} today={today} stats={stats} />}
+      {category === "rhythm" && <RhythmReview records={showPast ? records : scope.records} urges={showPast ? urges : scope.urges}
+        weights={weights} today={today} startDate={startDate} showPast={showPast} stats={scope.stats} />}
     </div>
   );
 }
@@ -88,15 +109,21 @@ function GraphStatus({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-function RhythmReview({ records, urges, weights, today, stats }: Source) {
-  const { monthChart, weightChart } = useChartData(records, urges, weights, today);
+function RhythmReview({ records, urges, weights, today, stats, startDate, showPast }: Source & {
+  stats: ReturnType<typeof graphScope>["stats"]; startDate: string | null; showPast: boolean;
+}) {
+  const { monthChart, weightChart } = useChartData(records, urges, weights, today, showPast ? null : startDate);
   return (
     <>
-      <div className="mt-4"><WeightChart weightChart={weightChart} /></div>
-      <StatsSummary stats={stats} monthUrges={monthChart.at(-1)?.urgeCount ?? 0} />
+      <div className="mt-4"><WeightChart weightChart={weightChart} today={today} /></div>
+      <StatsSummary stats={stats} startDate={startDate}
+        monthUrges={urges.filter(({ occurredAt }) => {
+          const date = dateKey(new Date(occurredAt));
+          return (!startDate || date >= startDate) && date.slice(0, 7) === today.slice(0, 7);
+        }).length} />
       <section aria-label="回数・ほてほてのグラフ" className="mt-4 space-y-4">
-        <RhythmCharts monthChart={monthChart} gaps={stats.gaps} />
-        <UrgeCharts urges={urges} today={today} stats={stats} />
+        <RhythmCharts monthChart={monthChart} gaps={stats.gaps} startDate={startDate} showPast={showPast} />
+        <UrgeCharts urges={urges} today={today} stats={stats} startDate={startDate} showPast={showPast} />
       </section>
     </>
   );

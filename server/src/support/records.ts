@@ -6,6 +6,7 @@ import type { SupportDatabase } from "./database";
 import { cancelFailureNotice, findRecord, recordEndsHold, recordImpact, verifyImpact } from "./holds";
 import { requireShop } from "../shop/database";
 import type { Dataset } from "../action-fields";
+import { initializeGraphStartDate } from "../graph-settings";
 
 type Record = typeof records.$inferSelect;
 
@@ -89,6 +90,7 @@ export async function writeRecord(
   if (!record) throw new Error("記録の保存に失敗しました");
   if (before && before.supportHoldId !== record.supportHoldId) await cancelFailureNotice(db, before);
   await recordEndsHold(db, impact, record, now, !!args.home);
+  if (!before) await initializeGraphStartDate(db, args.dataset, occurredAt, now);
   return { record, endedHold: !!impact.hold && impact.hold.endedAt == null && impact.hold.deadline > now, created: !before };
 }
 

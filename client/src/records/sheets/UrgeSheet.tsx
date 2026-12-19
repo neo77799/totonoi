@@ -4,9 +4,11 @@ import { FlameIcon } from "../../components/markers";
 import { localInputValue } from "../dates";
 import { URGE_LABELS } from "../labels";
 import type { UrgeFormState } from "../types";
+import { PastRecordNotice } from "./PastRecordNotice";
 
 export function UrgeSheet({
   initial,
+  graphStartDate,
   saving,
   error,
   onPick,
@@ -14,6 +16,7 @@ export function UrgeSheet({
   onClose,
 }: {
   initial: UrgeFormState;
+  graphStartDate: string | null;
   saving: boolean;
   error: string;
   onPick: (level: number, datetime: string) => void;
@@ -56,6 +59,7 @@ export function UrgeSheet({
           </>
         )}
 
+        <PastRecordNotice datetime={datetime} startDate={graphStartDate} />
         {isFuture && <FutureConfirm checked={futureOk} onChange={setFutureOk} />}
         <div className="grid grid-cols-5 gap-2">
           {[1, 2, 3, 4, 5].map((level) => (

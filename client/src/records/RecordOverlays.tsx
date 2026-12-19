@@ -12,7 +12,7 @@ import type { useRecordSheets } from "./useRecordSheets";
 
 export function RecordOverlays({
   effectiveMode, today, selected, dayOpen, closeDay, historyOpen, onCloseHistory, records,
-  byDate, urgesByDate, weightByDate, todayWeight, previousWeight, holds, timeOffset, sheets, mutations,
+  byDate, urgesByDate, weightByDate, todayWeight, previousWeight, holds, timeOffset, sheets, mutations, graphStartDate,
 }: {
   effectiveMode: Mode;
   today: string;
@@ -29,6 +29,7 @@ export function RecordOverlays({
   previousWeight: WeightItem | null;
   holds: readonly Hold[];
   timeOffset: number;
+  graphStartDate: string | null;
   sheets: ReturnType<typeof useRecordSheets>;
   mutations: ReturnType<typeof useRecordMutations>;
 }) {
@@ -45,6 +46,7 @@ export function RecordOverlays({
           key={selected}
           date={selected}
           isToday={selected === today}
+          graphStartDate={graphStartDate}
           records={byDate.get(selected) ?? []}
           urges={urgesByDate.get(selected) ?? []}
           weight={weightByDate.get(selected)}
@@ -78,6 +80,7 @@ export function RecordOverlays({
           key={sheet.key}
           title={sheet.title}
           subtitle={sheet.subtitle}
+          graphStartDate={graphStartDate}
           initial={sheet.form}
           saving={save.isPending}
           error={sheetError}
@@ -91,6 +94,7 @@ export function RecordOverlays({
         <UrgeSheet
           key={urgeSheet.key}
           initial={urgeSheet.form}
+          graphStartDate={graphStartDate}
           saving={saveUrge.isPending}
           error={urgeError}
           onPick={(level, datetime) => saveUrge.mutate({ dataset: effectiveMode, level, datetime, id: urgeSheet.form.id })}

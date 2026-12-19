@@ -2,13 +2,14 @@ import { useMemo } from "react";
 import { dateKey, pad } from "../records/dates";
 import type { RecordItem, UrgeItem, WeightItem } from "../records/types";
 
-export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: WeightItem[], today: string) {
+export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: WeightItem[], today: string, startDate: string | null) {
   const monthChart = useMemo(() => {
     const out: { label: string; count: number; urgeCount: number; current: boolean }[] = [];
     const months = new Map<string, (typeof out)[number]>();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - i, 1);
       const prefix = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+      if (startDate && prefix < startDate.slice(0, 7)) continue;
       const month = { label: `${d.getMonth() + 1}月`, count: 0, urgeCount: 0, current: i === 0 };
       months.set(prefix, month);
       out.push(month);
@@ -22,7 +23,7 @@ export function useChartData(records: RecordItem[], urges: UrgeItem[], weights: 
       if (month) month.urgeCount++;
     }
     return out;
-  }, [records, urges, today]);
+  }, [records, urges, today, startDate]);
 
   const weightChart = useMemo(
     () => weights.map(({ date, kg }) => ({ date, timestamp: Date.parse(date), kg }))

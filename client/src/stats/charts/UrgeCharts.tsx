@@ -12,8 +12,15 @@ import { axisTick, chartMargin, tooltipStyle, valueLabel } from "./chartStyles";
 
 const levelTicks = [1, 2, 3, 4, 5];
 
-export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]; today: string; stats: Stats }) {
-  const range = useMemo(() => graphRange(today, 30), [today]);
+export function UrgeCharts({ urges, today, stats, startDate, showPast }: {
+  urges: readonly UrgeItem[]; today: string; stats: Stats; startDate: string | null; showPast: boolean;
+}) {
+  const range = useMemo(() => {
+    const recent = graphRange(today, 30);
+    return startDate && !showPast
+      ? { ...recent, start: Math.max(recent.start, Date.parse(`${startDate}T00:00:00+09:00`)) }
+      : recent;
+  }, [today, startDate, showPast]);
   const points = useMemo(() => dailyUrgePoints(urges, range), [urges, range]);
   const hasBlankData = stats.blankVsUrge.some((bucket) => bucket.count > 0);
 
@@ -21,7 +28,8 @@ export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]
     <>
       <h2 className="pt-2 text-base font-bold">ほてほて</h2>
       <RankTimeline
-        title="ほてほて度の推移" icon={<FlameIcon size={20} />} description={"直近30日の日平均・記録 " + points.length + "日"}
+        title="ほてほて度の推移" icon={<FlameIcon size={20} />}
+        description={`直近30日の日平均・記録 ${points.length}日${showPast ? "（過去の記録を含む）" : ""}`}
         points={points} range={range} color="var(--flame-deep)"
         formatTime={(time) => fmtShortDate(dateKey(new Date(time)))}
         formatValue={(point) => "日平均 Lv" + point.value.toFixed(1) + "（" + point.entries.length + "件）"}
@@ -42,7 +50,7 @@ export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]
 
       <ChartCard
         title="ブランクとほてほて度の関係"
-        description="全期間"
+        description={startDate ? "集計の開始日以降" : "全期間"}
         table={hasBlankData ? {
           columns: ["ブランク", "平均Lv", "記録数"],
           rows: stats.blankVsUrge.map((bucket) => [bucket.label, bucket.avgLevel ?? "—", bucket.count]),
@@ -75,7 +83,7 @@ export function UrgeCharts({ urges, today, stats }: { urges: readonly UrgeItem[]
 
       <ChartCard
         title="ほてほてから、ととのうまで"
-        description="全期間"
+        description={startDate ? "集計の開始日以降" : "全期間"}
         table={stats.waitCount > 0 ? {
           columns: ["待ち時間", "回数"],
           rows: stats.waitBuckets.map(({ label, count }) => [label, count]),

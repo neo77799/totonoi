@@ -3,7 +3,7 @@ import { calculateStats } from "../stats/calculateStats";
 import { dateKey } from "./dates";
 import type { Data } from "./types";
 
-function groupByDate<T extends { occurredAt: string }>(items: T[]) {
+export function groupByDate<T extends { occurredAt: string }>(items: T[]) {
   const map = new Map<string, T[]>();
   for (const item of items) {
     const key = dateKey(new Date(item.occurredAt));

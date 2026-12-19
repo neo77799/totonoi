@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CartesianGrid, LabelList, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import type { ChartData } from "../useChartData";
 import { ChartCard, ChartViewport } from "./ChartCard";
@@ -27,11 +28,22 @@ function weightAxis(points: ChartData["weightChart"]) {
   return { ticks, domain };
 }
 
-export function WeightChart({ weightChart }: { weightChart: ChartData["weightChart"] }) {
+export function WeightChart({ weightChart: allWeights, today }: { weightChart: ChartData["weightChart"]; today: string }) {
+  const [period, setPeriod] = useState<"recent" | "all">("recent");
+  const end = Date.parse(today);
+  const weightChart = allWeights.filter(({ timestamp }) =>
+    timestamp <= end && (period === "all" || timestamp >= end - 89 * dayMs));
+  const plot = weightChart.flatMap((point, index) => {
+    const previous = weightChart[index - 1];
+    return previous && point.timestamp - previous.timestamp > 14 * dayMs
+      ? [{ timestamp: previous.timestamp + (point.timestamp - previous.timestamp) / 2, kg: null }, point]
+      : [point];
+  });
   const first = weightChart[0];
   const latest = weightChart.at(-1);
+  const latestOverall = allWeights.filter(({ timestamp }) => timestamp <= end).at(-1);
   const daySpan = first && latest ? (latest.timestamp - first.timestamp) / dayMs : 0;
-  const axis = daySpan > 0 ? weightAxis(weightChart) : undefined;
+  const axis = latest ? weightAxis(weightChart) : undefined;
   const daySpacing = weightChart.reduce((min, point, index) => {
     const previous = weightChart[index - 1];
     return previous ? Math.min(min, (point.timestamp - previous.timestamp) / dayMs) : min;
@@ -40,16 +52,23 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
   return (
     <ChartCard
       title="体重の推移"
-      description="全期間"
       table={weightChart.length > 0 ? {
         columns: ["記録日", "体重（kg）"],
         rows: weightChart.map(({ date, kg }) => [date, kg]),
       } : undefined}
     >
-      {latest && (
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="体重の表示期間">
+        {([["recent", "直近90日"], ["all", "全期間"]] as const).map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}
+            className="min-h-11 rounded-xl bg-[var(--surface-soft)] px-3 text-xs font-bold aria-pressed:ring-2 aria-pressed:ring-[var(--focus)]">
+            {label}
+          </button>
+        ))}
+      </div>
+      {latestOverall && (
         <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-[var(--dim)]">
-          最新 <strong className="text-2xl text-[var(--text)] tabular-nums">{latest.kg} <span className="text-sm">kg</span></strong>
-          <time dateTime={latest.date}>{fullDate.format(latest.timestamp)}</time>
+          最新 <strong className="text-2xl text-[var(--text)] tabular-nums">{latestOverall.kg} <span className="text-sm">kg</span></strong>
+          <time dateTime={latestOverall.date}>{fullDate.format(latestOverall.timestamp)}</time>
         </p>
       )}
       {axis && first && latest ? (
@@ -63,12 +82,12 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
             const spacing = (width - 100) * daySpacing / daySpan;
 
             return (
-              <LineChart accessibilityLayer data={weightChart} margin={chartMargin}>
+              <LineChart accessibilityLayer data={plot} margin={chartMargin}>
                 <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis
                   dataKey="timestamp"
                   type="number"
-                  domain={[first.timestamp, latest.timestamp]}
+                  domain={daySpan ? [first.timestamp, latest.timestamp] : [first.timestamp - dayMs, latest.timestamp + dayMs]}
                   allowDataOverflow
                   ticks={ticks}
                   tickFormatter={(timestamp: number) => tickDate.format(timestamp)}
@@ -103,7 +122,8 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
                   name="体重"
                   stroke="var(--mint-deep)"
                   strokeWidth={2.5}
-                  dot={spacing >= 14 ? { r: 3, fill: "var(--mint-deep)" } : false}
+                  connectNulls={false}
+                  dot={{ r: spacing >= 14 || !daySpan ? 3 : 2, fill: "var(--mint-deep)" }}
                   activeDot={{ r: 5 }}
                   isAnimationActive={false}
                 >
@@ -115,7 +135,7 @@ export function WeightChart({ weightChart }: { weightChart: ChartData["weightCha
         </ChartViewport>
       ) : (
         <p className="py-4 text-center text-sm text-[var(--dim)]">
-          {latest ? "もう1日分記録するとグラフになります。" : "体重を記録すると、ここに推移が出ます。"}
+          {latestOverall ? "この期間に体重の記録はありません。" : "体重を記録すると、ここに推移が出ます。"}
         </p>
       )}
     </ChartCard>

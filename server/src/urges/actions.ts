@@ -5,6 +5,7 @@ import { parseDate } from "../support/records";
 import { dataset, rank } from "../action-fields";
 import { urgeOut, urgeToOut } from "./contract";
 import { requireDataset } from "../deployment";
+import { initializeGraphStartDate } from "../graph-settings";
 
 export const urgeActions = {
   addUrge: defineAction({
@@ -19,16 +20,17 @@ export const urgeActions = {
     async handler(ctx, args) {
       requireDataset(args.dataset);
       const db = ctx.db<typeof schema>();
-      const [inserted] = await db
-        .insert(schema.urges)
-        .values({
-          dataset: args.dataset,
-          occurredAt: parseDate(args.occurredAt),
-          level: args.level,
-          memo: args.memo || null,
-        })
-        .returning();
-      if (!inserted) throw new Error("記録の保存に失敗しました");
+      const inserted = await db.transaction(async (tx) => {
+        const now = Date.now();
+        const occurredAt = parseDate(args.occurredAt);
+        const [urge] = await tx
+          .insert(schema.urges)
+          .values({ dataset: args.dataset, occurredAt, level: args.level, memo: args.memo || null })
+          .returning();
+        if (!urge) throw new Error("記録の保存に失敗しました");
+        await initializeGraphStartDate(tx, args.dataset, occurredAt, now);
+        return urge;
+      });
       ctx.invalidateQueries();
       return { urge: urgeToOut(inserted) };
     },

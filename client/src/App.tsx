@@ -70,7 +70,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState<false | "top" | "graph">(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [testPresetRevision, setTestPresetRevision] = useState(0);
@@ -172,11 +172,11 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           </defs>
         </svg>
 
-        <div inert={settingsOpen}>
+        <div inert={!!settingsOpen}>
         <main className="mx-auto w-full max-w-2xl px-4 pb-32">
           <AppHeader mode={effectiveMode} settingsButton={settingsButton} onSettings={() => {
             resetTest.reset();
-            setSettingsOpen(true);
+            setSettingsOpen("top");
           }} />
           <RecordsStatus loading={query.isPending} failed={Boolean(query.error)} onRetry={() => query.refetch()} />
 
@@ -255,7 +255,8 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           )}
 
           {tab === "graph" && ready && (
-            <GraphScreen records={records} urges={urges} weights={weights} today={today} stats={stats}
+            <GraphScreen records={records} urges={urges} weights={weights} today={today}
+              startDate={query.data?.graphStartDate ?? null} onSettings={() => setSettingsOpen("graph")}
               support={support.data} counseling={counseling.data} serverNow={Date.now() + timeOffset}
               onRetrySupport={support.isError ? () => void support.refetch() : undefined}
               onRetryCounseling={counseling.isError ? () => void counseling.refetch() : undefined} />
@@ -286,6 +287,9 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         {settingsOpen && (
           <SettingsSheet
             mode={effectiveMode}
+            initialPage={settingsOpen}
+            graphStartDate={query.data?.graphStartDate ?? null}
+            today={today}
             appearance={appearance}
             profile={profile}
             onProfile={profileSettings.update}
@@ -310,6 +314,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           historyOpen={(tab === "calendar" || tab === "support") && historyOpen} onCloseHistory={() => setHistoryOpen(false)}
           records={records} byDate={byDate} urgesByDate={urgesByDate} weightByDate={weightByDate}
           todayWeight={todayWeight} previousWeight={previousWeight} holds={holds} timeOffset={timeOffset}
+          graphStartDate={query.data?.graphStartDate ?? null}
           sheets={sheets} mutations={mutations} />
       </div>
       {rest && !holdMessage && (

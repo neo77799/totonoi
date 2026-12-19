@@ -34,6 +34,7 @@ export const testDataActions = {
         await tx.delete(schema.records).where(eq(schema.records.dataset, "test"));
         await tx.delete(schema.supportHolds).where(eq(schema.supportHolds.dataset, "test"));
         await tx.delete(schema.urges).where(eq(schema.urges.dataset, "test"));
+        await tx.delete(schema.graphSettings).where(eq(schema.graphSettings.dataset, "test"));
         await tx.delete(schema.weights).where(eq(schema.weights.dataset, "test"));
         await tx.delete(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "test"));
         await tx.delete(schema.shopBook).where(eq(schema.shopBook.dataset, "test"));

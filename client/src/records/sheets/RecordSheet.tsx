@@ -4,10 +4,12 @@ import { SaveError } from "../../support/SaveError";
 import { localInputValue } from "../dates";
 import { RecordFormFields } from "../RecordFormFields";
 import type { FormState } from "../types";
+import { PastRecordNotice } from "./PastRecordNotice";
 
 export function RecordSheet({
   title,
   subtitle,
+  graphStartDate,
   initial,
   saving,
   error,
@@ -17,6 +19,7 @@ export function RecordSheet({
 }: {
   title: string;
   subtitle?: string;
+  graphStartDate: string | null;
   initial: FormState;
   saving: boolean;
   error: string;
@@ -41,6 +44,7 @@ export function RecordSheet({
         <div className="overflow-y-auto px-5 pb-2">
           {subtitle && <p className="mb-4 text-sm text-[var(--dim)]">{subtitle}</p>}
           <RecordFormFields form={form} set={set} idPrefix="rec" />
+          <PastRecordNotice datetime={form.datetime} startDate={graphStartDate} />
         </div>
         <div className="pb-safe shrink-0 border-t border-[var(--border)] px-5 pt-3">
           {error && <div className="mb-3"><SaveError message={error} /></div>}

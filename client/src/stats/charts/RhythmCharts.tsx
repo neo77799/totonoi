@@ -6,17 +6,20 @@ import { axisTick, chartMargin, labelsFit, shortDateTick, tooltipStyle, valueLab
 
 const monthlyAxisWidth = 40;
 
-export function RhythmCharts({ monthChart, gaps }: { monthChart: ChartData["monthChart"]; gaps: Stats["gaps"] }) {
+export function RhythmCharts({ monthChart, gaps, startDate, showPast }: {
+  monthChart: ChartData["monthChart"]; gaps: Stats["gaps"]; startDate: string | null; showPast: boolean;
+}) {
   const recentGaps = gaps.slice(-12);
 
   return (
     <>
       <h2 className="pt-2 text-base font-bold">リズム</h2>
       <ChartCard
-        title="月ごとの回数"
-        description="直近6か月（今月は途中まで）"
+        title="月ごとの記録件数"
+        description={startDate && !showPast ? `直近6か月・${startDate.replaceAll("-", "/")}以降`
+          : showPast ? "直近6か月・過去の記録を含む" : "直近6か月（今月は途中まで）"}
         table={{
-          columns: ["月", "ととのい（回）", "ほてほて（回）"],
+          columns: ["月", "ととのい（件）", "ほてほて（件）"],
           rows: monthChart.map((month) => [month.label, month.count, month.urgeCount]),
         }}
       >
