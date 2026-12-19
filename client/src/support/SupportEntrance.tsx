@@ -43,7 +43,7 @@ export function SupportEntrance({ holdStatus, supportStatus, greeting, notice, o
         </button>
         <button type="button" className="support-entry support-entry--plan" onClick={onShops}>
           <span className="relative block text-base font-bold">おみせ帳</span>
-          <span className="relative mt-1 block text-xs leading-relaxed">おみせ・担当者・コース</span>
+          <span className="relative mt-1 block text-xs leading-relaxed">おみせ・お相手・コース</span>
           <span className="support-entry-arrow" aria-hidden="true">›</span>
         </button>
       </div>

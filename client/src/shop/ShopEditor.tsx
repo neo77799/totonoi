@@ -35,9 +35,9 @@ export function ShopEditor({ edit, onCancel, onSaved }: {
   const staffExists = staff && entry.profile.staff.some((item) => item.id === staff.id);
   const presetExists = preset && entry.profile.presets.some((item) => item.id === preset.id);
   const title = kind === "new" ? "おみせを登録" : kind === "details" ? "おみせ情報を編集"
-    : kind === "staff" ? (staffExists ? "担当者を編集" : "担当者を追加")
+    : kind === "staff" ? (staffExists ? "お相手を編集" : "お相手を追加")
     : presetExists ? "プリセットを編集" : "プリセットを追加";
-  const subject = kind === "staff" ? "担当者" : kind === "preset" ? "プリセット" : "おみせ";
+  const subject = kind === "staff" ? "お相手" : kind === "preset" ? "プリセット" : "おみせ";
 
   function patch(next: Partial<ShopProfile>) {
     setProfile((prior) => ({ ...prior, ...next }));
@@ -93,10 +93,14 @@ export function ShopEditor({ edit, onCancel, onSaved }: {
   function submit() {
     if (staff) {
       const name = staff.name.trim();
-      if (!name) return invalid("name", "担当者名を入力してください。");
-      const item = { ...staff, name };
+      if (!name) return invalid("name", "お相手の名前を入力してください。");
+      const enteredUrl = staff.url?.trim();
+      const url = enteredUrl ? shopWebUrl(enteredUrl) : null;
+      if (enteredUrl && !url) return invalid("url", "http または https のURLを入力してください。");
+      if (url && url.length > 500) return invalid("url", "URLは500文字以内で入力してください。");
+      const item = { id: staff.id, name, ...(url ? { url } : {}) };
       const staffList = staffExists ? profile.staff.map((current) => current.id === item.id ? item : current) : [...profile.staff, item];
-      void persist({ ...profile, staff: staffList }, "担当者を保存したよ。");
+      void persist({ ...profile, staff: staffList }, "お相手を保存したよ。");
       return;
     }
     if (preset) {
@@ -134,14 +138,14 @@ export function ShopEditor({ edit, onCancel, onSaved }: {
         ...profile,
         staff: profile.staff.filter((item) => item.id !== staff.id),
         presets: profile.presets.map((item) => item.staffId === staff.id ? { ...item, staffId: null } : item),
-      }, "担当者を外しました。");
+      }, "お相手を外しました。");
     }
     if (presetExists && preset) {
       void persist({ ...profile, presets: profile.presets.filter((item) => item.id !== preset.id) }, "プリセットを外しました。");
     }
   }
 
-  const nameLabel = kind === "staff" ? "担当者名" : kind === "preset" ? "プリセット名" : "店名";
+  const nameLabel = kind === "staff" ? "お相手の名前" : kind === "preset" ? "プリセット名" : "店名";
   const text = (field: "area" | "url" | "phone", label: string, max: number) => (
     <label className="grid gap-1 text-sm font-bold">
       {label}
@@ -171,6 +175,12 @@ export function ShopEditor({ edit, onCancel, onSaved }: {
               }} />
             {fieldError("name")}
           </label>
+          {staff && <label className="grid gap-1 text-sm font-bold">
+            Webページ（任意）
+            <input {...fieldProps("url")} type="url" className={shopInput} autoComplete="off" maxLength={500}
+              value={staff.url ?? ""} onChange={({ currentTarget }) => setStaff({ ...staff, url: currentTarget.value || undefined })} />
+            {fieldError("url")}
+          </label>}
           {kind === "details" && (
             <>
               {text("area", "エリア・支店名", 100)}
@@ -197,7 +207,7 @@ export function ShopEditor({ edit, onCancel, onSaved }: {
           )}
           {preset && (
             <>
-              {profile.staff.length > 0 && <label className="grid gap-1 text-sm font-bold">担当者
+              {profile.staff.length > 0 && <label className="grid gap-1 text-sm font-bold">お相手
                 <select className={shopInput} value={preset.staffId ?? ""}
                   onChange={({ currentTarget }) => setPreset({ ...preset, staffId: currentTarget.value || null })}>
                   <option value="">未選択</option>
@@ -234,7 +244,7 @@ export function ShopEditor({ edit, onCancel, onSaved }: {
         onCancel={() => setConfirm(undefined)} onConfirm={onCancel} />}
       {confirm === "remove" && <SupportConfirm title={`「${edit.kind === "staff" || edit.kind === "preset" ? edit.item.name : ""}」を外しますか？`}
         label={`${subject}を外す`} busy={saving} error={problem} onCancel={() => setConfirm(undefined)} onConfirm={remove}>
-        {staffExists ? "プリセットの担当者指定も解除されます。記録済みの担当者名は残ります。" : undefined}
+        {staffExists ? "プリセットからもこのお相手が外れます。記録に保存した名前は残ります。" : undefined}
       </SupportConfirm>}
     </div>
   );

@@ -82,7 +82,7 @@ export function HistorySheet({ records, today, onSelect, onClose, active = true 
         <div className="pb-safe overflow-y-auto overscroll-contain px-4 pt-3">
           <div className="grid gap-3 rounded-2xl bg-[var(--surface-soft)] p-3">
             <label className={label}>
-              店名・担当者名
+              店名・お相手の名前
               <input type="search" value={filters.name} autoComplete="off" spellCheck={false} placeholder="名前の一部を入力"
                 className={field} onChange={(event) => setFilter("name", event.target.value)} />
             </label>
