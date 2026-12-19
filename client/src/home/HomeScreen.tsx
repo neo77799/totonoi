@@ -32,7 +32,7 @@ function StampControl({ active, stamping, stampedToday, onStamp }: {
         ここで記録すると、おあずけは終了して「失敗」になります。
       </p>}
       <button type="button" aria-describedby={active ? "stamp-hold-hint" : undefined} disabled={stamping} onClick={onStamp}
-        className="w-full rounded-2xl bg-[var(--action)] px-3 py-3.5 text-xl font-bold text-[var(--action-ink)] transition active:scale-[0.98] disabled:opacity-60">
+        className="w-full rounded-2xl bg-[var(--action)] px-3 py-3.5 text-xl font-extrabold text-[var(--action-ink)] transition active:scale-[0.98] disabled:opacity-60 sm:py-4 sm:text-2xl">
         {stamping ? "記録中…" : stampedToday ? "＋ もう1回ととのった" : "いまととのった"}
       </button>
     </>
@@ -50,20 +50,14 @@ function TotomaruGreeting({ hold, now, mood, message, onNext }: {
   const [line, setLine] = useState(() => Math.floor(Math.random() * 10_000));
   const greeting = greetings?.[line % greetings.length];
   return (
-    <div className="flex items-center gap-2">
-      <div className="size-11 shrink-0">
+    <div className="flex w-full min-w-0 items-center gap-3 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:gap-4 sm:px-3 sm:py-2.5">
+      <div className="size-11 shrink-0 sm:size-13">
         <Totomaru mood={greeting?.mood ?? mood} />
       </div>
-      <button
-        type="button"
-        aria-label="ととまるのひとことを変える"
-        className="relative min-w-0 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left transition active:scale-[0.99]"
+      <button type="button" aria-label="ととまるのひとことを変える"
         onClick={() => greeting ? setLine((previous) => previous + 1) : onNext()}
-      >
-        <span className="absolute -left-1.5 top-1/2 size-3 -translate-y-1/2 rotate-45 border-b border-l border-[var(--border)] bg-[var(--surface)]" aria-hidden="true" />
-        <span className="relative block break-words text-sm leading-snug">
-          {greeting && hold ? greeting.text.replaceAll("{remaining}", remaining(hold.deadline - now)) : withoutRepeatedGap(message)}
-        </span>
+        className="min-h-11 min-w-0 flex-1 border-l border-[var(--border)] py-1 pl-3 text-left text-sm leading-snug font-semibold break-words sm:pl-4">
+        {greeting && hold ? greeting.text.replaceAll("{remaining}", remaining(hold.deadline - now)) : withoutRepeatedGap(message)}
       </button>
     </div>
   );
@@ -105,7 +99,7 @@ export function HomeScreen({
   const timerBlocked = !!activeHold && !timer;
   const timerLabel = timer?.state === "running" ? "計測に戻る"
     : timer?.state === "stopped" ? "計測結果を確認" : "タイマーではかる";
-  const control = "flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-2 text-center text-xs font-bold leading-snug transition active:scale-[0.98]";
+  const control = "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-1.5 py-2 text-left text-xs font-bold leading-snug transition active:scale-[0.98] sm:min-h-14 sm:gap-2 sm:text-sm";
 
   return (
     <div className="space-y-3 pt-3">
@@ -115,20 +109,24 @@ export function HomeScreen({
         <div className="grid grid-cols-3 gap-2">
           <button type="button" onClick={onOpenTimer} disabled={timerBlocked} aria-labelledby="home-timer-label"
             aria-describedby={timerBlocked ? "home-timer-hint" : undefined}
-            className={`${control} border border-[var(--border)] disabled:opacity-70 ${timer ? "bg-[var(--mint-soft)] text-[var(--mint-deep)]" : "bg-[var(--surface)]"}`}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            className={`${control} disabled:opacity-70 ${timer ? "text-[var(--mint-deep)]" : ""}`}>
+            <svg width="19" height="19" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="14" r="7" /><path d="M10 3h4m-2 8v3l2 1.5M17.5 7.5l1.5-1.5" />
             </svg>
-            <span id="home-timer-label">{timerLabel}</span>
+            <span id="home-timer-label" className={timer ? undefined : "max-[359px]:sr-only"}>{timerLabel}</span>
+            {!timer && <span aria-hidden="true" className="min-[360px]:hidden">タイマー</span>}
           </button>
-          <button type="button" onClick={onAddUrge} className={`${control} bg-[var(--flame-soft)] text-[var(--flame-ink)]`}>
-            <FlameIcon size={17} />
-            <span>ほてほて</span>
-            {stats.todayUrgeLevel != null && <span className="text-[10px] font-medium">今日 Lv{stats.todayUrgeLevel}</span>}
+          <button type="button" onClick={onAddUrge} className={`${control} text-[var(--flame-ink)]`}>
+            <span className="shrink-0"><FlameIcon size={19} /></span>
+            <span>
+              <span className="block">ほてほて</span>
+              {stats.todayUrgeLevel != null && <span className="block whitespace-nowrap text-[10px] font-medium">今日 Lv{stats.todayUrgeLevel}</span>}
+            </span>
           </button>
-          <button type="button" onClick={onAddWeight} className={`${control} bg-[var(--mint-soft)] text-[var(--mint-deep)]`}>
-            <ScaleIcon size={17} />
-            <span>体重を記録</span>
+          <button type="button" onClick={onAddWeight} aria-label="体重を記録" className={`${control} text-[var(--mint-deep)]`}>
+            <span className="shrink-0"><ScaleIcon size={19} /></span>
+            <span aria-hidden="true" className="max-[359px]:hidden">体重を記録</span>
+            <span aria-hidden="true" className="min-[360px]:hidden">体重</span>
           </button>
         </div>
         {activeHold && (

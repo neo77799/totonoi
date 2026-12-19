@@ -14,9 +14,9 @@ export function DailyIntentionCard({ consultationDate, calendarDate, intention, 
   if (intention == null) return null;
 
   return (
-    <section aria-label="今日の予定" className="mt-3 border-b border-[var(--border)] px-1">
+    <section aria-label="今日の予定" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <span className="text-[var(--dim)]">
+        <span className="font-bold">
           今日の予定{consultationDate !== calendarDate && <span>（{fmtShortDate(consultationDate)}）</span>}
         </span>
         <span className="rounded-full bg-[var(--mint-soft)] px-2.5 py-1 text-xs font-bold text-[var(--mint-deep)]">
