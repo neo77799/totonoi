@@ -7,7 +7,10 @@ import { splitWeightTimeline } from "../stats/weightTimeline";
 
 const DAY_MS = 86_400_000;
 const CHART_PADDING = 6;
+const CHART_VERTICAL_PADDING = 9;
+const WEIGHT_LABEL_GUTTER = 48;
 const SPARSE_MARKER_LIMIT = 12;
+const tickWeight = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 1 });
 
 type Measurement = { timestamp: number; kg: number };
 
@@ -25,6 +28,18 @@ function trailingWeightAverage(segment: Measurement[]) {
   });
 }
 
+function weightTicks(values: number[]) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const padding = Math.max(0.15, (max - min) * 0.08);
+  const estimate = Math.max(1, max - min + padding * 2) / 2;
+  const magnitude = 10 ** Math.floor(Math.log10(estimate));
+  const step = ([1, 2, 5, 10].find((factor) => factor * magnitude >= estimate) ?? 10) * magnitude;
+  const first = Math.floor((min - padding) / step);
+  const last = Math.ceil((max + padding) / step);
+  return Array.from({ length: last - first + 1 }, (_, index) => Number(((first + index) * step).toFixed(1)));
+}
+
 function WeightTrend({ measurements }: { measurements: Measurement[] }) {
   const chart = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -40,10 +55,11 @@ function WeightTrend({ measurements }: { measurements: Measurement[] }) {
 
   const first = measurements[0];
   const last = measurements.at(-1);
+  const plotRight = size.width - WEIGHT_LABEL_GUTTER;
   const canPlot = first && last && first.timestamp !== last.timestamp
-    && size.width > 2 * CHART_PADDING && size.height > 2 * CHART_PADDING;
+    && plotRight > CHART_PADDING && size.height > 2 * CHART_VERTICAL_PADDING;
   const x = (time: number) => CHART_PADDING + ((time - (first?.timestamp ?? 0))
-    / ((last?.timestamp ?? 0) - (first?.timestamp ?? 0))) * (size.width - 2 * CHART_PADDING);
+    / ((last?.timestamp ?? 0) - (first?.timestamp ?? 0))) * (plotRight - CHART_PADDING);
   const segments = splitWeightTimeline(measurements);
   const dense = measurements.length > SPARSE_MARKER_LIMIT || (canPlot && measurements.some((point, index) => {
     const previous = measurements[index - 1];
@@ -51,20 +67,28 @@ function WeightTrend({ measurements }: { measurements: Measurement[] }) {
   }));
   const lines = dense ? segments.map(trailingWeightAverage) : segments;
   const values = lines.flatMap((segment) => segment.map(({ kg }) => kg));
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const center = (min + max) / 2;
-  const range = Math.max(max - min, 0.5);
-  const baseline = size.height - CHART_PADDING;
-  const y = (kg: number) => size.height / 2 - ((kg - center) / range) * (size.height - 3 * CHART_PADDING);
+  const ticks = weightTicks(values);
+  const min = ticks[0]!;
+  const max = ticks.at(-1)!;
+  const baseline = size.height - CHART_VERTICAL_PADDING;
+  const y = (kg: number) => baseline - ((kg - min) / (max - min)) * (baseline - CHART_VERTICAL_PADDING);
   const markers = dense ? lines.flatMap((segment) =>
     segment.length === 1 ? segment : segment.filter((point) => point.timestamp === last?.timestamp)) : measurements;
 
   return (
     <div className="w-full min-w-0">
       {dense && <p className="pr-1 text-right text-[10px] leading-4 font-medium text-[var(--dim)]">7日移動平均</p>}
-      <svg ref={chart} role="img" aria-label={`体重の推移、直近90日で${measurements.length}件${dense ? "、7日移動平均" : ""}`}
+      <svg ref={chart} role="img" aria-label={`体重の推移、直近90日で${measurements.length}件${dense ? "、7日移動平均" : ""}、縦軸${tickWeight.format(min)}kgから${tickWeight.format(max)}kg`}
         className="block h-20 w-full min-w-0 text-[var(--mint-deep)] sm:h-28">
+        {canPlot && ticks.map((kg) => (
+          <g key={kg} data-weight-tick={kg} aria-hidden="true">
+            <line x1={CHART_PADDING} x2={plotRight} y1={y(kg)} y2={y(kg)} stroke="var(--chart-grid)" />
+            <text x={size.width - 2} y={y(kg)} textAnchor="end" dominantBaseline="middle" fill="var(--dim)"
+              fontSize="11" fontWeight="500" className="tabular-nums">
+              {tickWeight.format(kg)} kg
+            </text>
+          </g>
+        ))}
         {canPlot && lines.map((segment) => {
           const start = segment[0];
           const end = segment.at(-1);
