@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CartesianGrid, LabelList, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import type { ChartData } from "../useChartData";
+import { splitWeightTimeline } from "../weightTimeline";
 import { ChartCard, ChartViewport } from "./ChartCard";
 import { axisTick, chartMargin, tooltipStyle, valueLabel } from "./chartStyles";
 
@@ -33,11 +34,12 @@ export function WeightChart({ weightChart: allWeights, today }: { weightChart: C
   const end = Date.parse(today);
   const weightChart = allWeights.filter(({ timestamp }) =>
     timestamp <= end && (period === "all" || timestamp >= end - 89 * dayMs));
-  const plot = weightChart.flatMap((point, index) => {
-    const previous = weightChart[index - 1];
-    return previous && point.timestamp - previous.timestamp > 14 * dayMs
-      ? [{ timestamp: previous.timestamp + (point.timestamp - previous.timestamp) / 2, kg: null }, point]
-      : [point];
+  const plot = splitWeightTimeline(weightChart).flatMap((segment, index, segments) => {
+    const previous = segments[index - 1]?.at(-1);
+    const firstPoint = segment[0];
+    return previous && firstPoint
+      ? [{ timestamp: (previous.timestamp + firstPoint.timestamp) / 2, kg: null }, ...segment]
+      : segment;
   });
   const first = weightChart[0];
   const latest = weightChart.at(-1);

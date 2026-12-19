@@ -189,8 +189,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               records={records}
               urges={urges}
               stats={stats}
-              todayWeight={todayWeight}
-              previousWeight={previousWeight}
+              weights={weights}
               mood={mood}
               message={message}
               stamping={stamp.isPending}
@@ -211,6 +210,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
               onAddWeight={openWeightSheet}
               timer={pendingTimer}
               onOpenTimer={() => { setSupportEntry("timer"); setTab("support"); }}
+              onOpenHistory={() => { setTab("calendar"); setHistoryOpen(true); }}
               editRecord={editRecord}
               editUrge={editUrge}
             />
