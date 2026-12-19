@@ -1,4 +1,4 @@
-export const COMPANION_KINDS = ["partner", "friend", "shop", "day_friend"] as const;
+export const COMPANION_KINDS = ["partner", "friend", "shop", "day_friend", "other"] as const;
 export const SHOP_CATEGORIES = ["pinsaro", "soap", "delivery", "massage", "mens_esthe", "other"] as const;
 
 export type CompanionKind = (typeof COMPANION_KINDS)[number];
@@ -15,6 +15,7 @@ export const COMPANION_LABELS = {
   friend: "おともだち",
   shop: "おみせ",
   day_friend: "いちにちフレンド",
+  other: "そのほか",
 } satisfies Record<CompanionKind, string>;
 
 export const SHOP_CATEGORY_LABELS = {

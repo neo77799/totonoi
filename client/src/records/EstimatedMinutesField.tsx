@@ -14,7 +14,7 @@ export function EstimatedMinutesField({ id, value, onChange }: {
 
   return (
     <div className="mb-3">
-      <label className="mb-1 block text-sm font-bold" htmlFor={id}>だいたい何分？ <span className="text-[var(--dim)]">任意</span></label>
+      <label className="mb-1 block text-sm font-bold" htmlFor={id}>ととのい時間 <span className="text-[var(--dim)]">任意</span></label>
       <div className="flex items-center gap-2">
         <input id={id} type="text" inputMode="numeric" aria-invalid={invalid || undefined}
           aria-describedby={invalid ? `${id}-hint` : undefined}

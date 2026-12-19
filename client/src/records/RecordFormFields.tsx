@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { allowsOtomo, emptyOtomo } from "../../../server/src/record-companion";
 import { RankPicker } from "../components/ranks";
 import { otomoLabel } from "../otomo/model";
@@ -10,6 +10,11 @@ import { localInputValue } from "./dates";
 import { EstimatedMinutesField } from "./EstimatedMinutesField";
 import { ALL_METHODS, METHODS_PARTNER, METHODS_SELF } from "./labels";
 import type { FormState } from "./types";
+
+function methodChipClass(selected: boolean) {
+  return `min-h-11 rounded-full px-5 py-2.5 text-sm font-bold transition ${selected
+    ? "bg-[var(--selected)] text-[var(--selected-ink)]" : "bg-[var(--surface-soft)] text-[var(--text)]"}`;
+}
 
 export function RecordFormFields({
   form,
@@ -29,8 +34,16 @@ export function RecordFormFields({
   const showEstimatedMinutes = !form.hasMeasurement && (form.partner === "partner" || Boolean(form.estimatedMinutes));
   const currentValue = form.otomoId && visible.some((item) => item.id === form.otomoId && item.name === currentLabel)
     ? form.otomoId : currentLabel ? "saved" : "";
+  const methods = form.partner === "partner" ? METHODS_PARTNER : METHODS_SELF;
+  const [customMethodOpen, setCustomMethodOpen] = useState(() => Boolean(form.method) && !methods.includes(form.method));
+  const customMethodField = useRef<HTMLDivElement>(null);
+  const revealCustomMethod = useRef(false);
+  useLayoutEffect(() => {
+    if (!customMethodOpen || !revealCustomMethod.current) return;
+    revealCustomMethod.current = false;
+    customMethodField.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [customMethodOpen]);
   const hasDetails =
-    (form.method !== "" && !ALL_METHODS.includes(form.method)) ||
     (showOtomo && currentLabel !== "") ||
     form.amount != null ||
     form.pleasure != null ||
@@ -63,7 +76,7 @@ export function RecordFormFields({
       <div className="mb-4 space-y-3">
         <PartnerChoices value={form.partner} onChange={(partner) => {
           const nextMethods = partner === "partner" ? METHODS_PARTNER : METHODS_SELF;
-          const method = ALL_METHODS.includes(form.method) && !nextMethods.includes(form.method) ? "" : form.method;
+          const method = !customMethodOpen && ALL_METHODS.includes(form.method) && !nextMethods.includes(form.method) ? "" : form.method;
           set({
             partner, method, companionKind: partner === "partner" ? form.companionKind : null,
             ...(!allowsOtomo(partner) && showOtomo ? emptyOtomo : {}),
@@ -80,23 +93,38 @@ export function RecordFormFields({
           onChange={(estimatedMinutes) => set({ estimatedMinutes })} />
       )}
 
-      <p className="mb-1 text-sm font-bold">どうやって</p>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {(form.partner === "partner" ? METHODS_PARTNER : METHODS_SELF).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={form.method === m}
-            className={`rounded-full px-5 py-2.5 text-sm font-bold transition ${
-              form.method === m
-                ? "bg-[var(--selected)] text-[var(--selected-ink)]"
-                : "bg-[var(--surface-soft)] text-[var(--text)]"
-            }`}
-            onClick={() => set({ method: form.method === m ? "" : m })}
-          >
-            {m}
+      <div className="mb-3" role="group" aria-labelledby={`${idPrefix}-method-label`}>
+        <p id={`${idPrefix}-method-label`} className="mb-1 text-sm font-bold">どうやって</p>
+        <div className="flex flex-wrap gap-2">
+          {methods.map((method) => {
+            const selected = !customMethodOpen && form.method === method;
+            return <button key={method} type="button" aria-pressed={selected} className={methodChipClass(selected)}
+              onClick={() => {
+                setCustomMethodOpen(false);
+                set({ method: selected ? "" : method });
+              }}>
+              {method}
+            </button>;
+          })}
+          <button type="button" aria-pressed={customMethodOpen} className={methodChipClass(customMethodOpen)}
+            onClick={() => {
+              revealCustomMethod.current = !customMethodOpen;
+              setCustomMethodOpen(!customMethodOpen);
+              set({ method: "" });
+            }}>
+            そのほか
           </button>
-        ))}
+        </div>
+        {customMethodOpen && (
+          <div ref={customMethodField} className="mt-2 scroll-my-2">
+            <label htmlFor={`${idPrefix}-custom-method`} className="mb-1 block text-sm font-bold">
+              方法を入力 <span className="text-[var(--dim)]">任意</span>
+            </label>
+            <input id={`${idPrefix}-custom-method`} type="text" {...FIELDS.addRecord.method}
+              className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
+              value={form.method} onChange={(event) => set({ method: event.currentTarget.value })} />
+          </div>
+        )}
       </div>
 
       <button
@@ -105,19 +133,11 @@ export function RecordFormFields({
         className="mb-3 flex w-full items-center justify-between rounded-2xl bg-[var(--surface-soft)] px-4 py-3 text-sm font-bold"
         onClick={() => setDetailsOpen((o) => !o)}
       >
-        <span>詳細（そのほか・{showOtomo && "おとも・"}量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
+        <span>詳細（{showOtomo && "おとも・"}量・気持ちよさ・体重・ひとこと）<span className="ml-1 text-[var(--dim)]">任意</span></span>
         <span aria-hidden="true">{detailsOpen ? "▴" : "▾"}</span>
       </button>
       {detailsOpen && (
         <div className="mb-2">
-          <input
-            aria-label="どうやって（そのほか・自由入力）"
-            placeholder="そのほか（自由に書いてもOK）"
-            {...FIELDS.addRecord.method}
-            className="mb-4 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2.5"
-            value={ALL_METHODS.includes(form.method) ? "" : form.method}
-            onChange={(e) => set({ method: e.target.value })}
-          />
           {showOtomo && (
             <>
               <label className="mb-1 block text-sm font-bold" htmlFor={`${idPrefix}-inspiration`}>おとも</label>
