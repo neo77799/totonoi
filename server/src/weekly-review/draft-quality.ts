@@ -1,10 +1,10 @@
 import type { z } from "@hatch/space-sdk";
 import { chartEvidence } from "./evidence";
-import { type DraftIssue, type EvidenceFact, type SectionId, type qualityCatalog } from "./quality-contract";
+import { type DraftIssue, type EvidenceFact, type SectionId, type qualityCatalog, type editorialCatalog } from "./quality-contract";
 import { type StructuredReview, type chartCatalog, type structuredWrite } from "./structured";
 
 type Draft = z.infer<typeof structuredWrite>;
-type Inputs = z.infer<typeof qualityCatalog> & z.infer<typeof chartCatalog>;
+type Inputs = z.infer<typeof qualityCatalog> & z.infer<typeof chartCatalog> & z.infer<typeof editorialCatalog>;
 type HistoryRow = { weekStart: string; structured: StructuredReview | null };
 const normalizeAdvice = (text: string) => text.normalize("NFKC").toLocaleLowerCase("ja").replace(/[\s\p{P}\p{S}]+/gu, "");
 
@@ -18,13 +18,13 @@ function equivalent(a: EvidenceFact, b: EvidenceFact) {
 function repeatedAdvice(
   entry: Draft["sections"][number], facts: EvidenceFact[], history: HistoryRow[],
 ): DraftIssue | undefined {
-  if (facts.length === 0) return;
+  if (facts.length === 0 || !entry.advice) return;
   const advice = normalizeAdvice(entry.advice);
   for (const { weekStart, structured } of history) {
     const previous = structured?.sections.find(({ id }) => id === entry.id);
     if (!structured || !previous) continue;
-    const sameIntent = entry.adviceIntent !== "no-suggestion" && entry.adviceIntent === previous.adviceIntent;
-    if ((!advice || normalizeAdvice(previous.advice) !== advice) && !sameIntent) continue;
+    const sameIntent = entry.adviceIntent && entry.adviceIntent !== "no-suggestion" && entry.adviceIntent === previous.adviceIntent;
+    if (!previous.advice || ((!advice || normalizeAdvice(previous.advice) !== advice) && !sameIntent)) continue;
     const available = structured.evidence ?? chartEvidence(structured.charts.filter(({ id }) => previous.chartIds.includes(id)));
     const pastFacts = previous.evidenceIds
       ? available.filter(({ id }) => previous.evidenceIds?.includes(id))
@@ -45,17 +45,20 @@ function repeatedAdvice(
 export function checkWeeklyDraft(draft: Draft, data: Inputs, history: HistoryRow[]) {
   const issues: DraftIssue[] = [];
   const issue = (code: DraftIssue["code"], sectionId: SectionId | null, message: string) => issues.push({ code, sectionId, message });
-  if (draft.basisId !== data.basisId) {
+  const editorial = "editorialVersion" in draft;
+  if (draft.basisId !== (editorial ? data.editorialBasisId : data.basisId)) {
     issue("stale_basis", null, "週間総評の集計が変わりました。最新の集計から作り直してください。");
     return { issues, report: null };
   }
   const submitted = new Map(draft.sections.map((entry) => [entry.id, entry]));
-  const factsById = new Map(data.facts.map((fact) => [fact.id, fact]));
+  const availableFacts = editorial ? data.editorialFacts : data.facts;
+  const rubric = editorial ? data.editorialRubric : data.rubric;
+  const factsById = new Map(availableFacts.map((fact) => [fact.id, fact]));
   const allowedCharts = new Map(data.catalog.map(({ id, chartIds }) => [id, chartIds]));
   const evidence = new Set<string>();
   const charts = new Set<string>();
   const sections = [];
-  for (const { id, evidenceIds, ratings } of data.rubric) {
+  for (const { id, evidenceIds, ratings } of rubric) {
     const entry = submitted.get(id);
     if (!entry) {
       issue("invalid_category", id, "このカテゴリーを一つだけ指定してください。");
@@ -80,12 +83,22 @@ export function checkWeeklyDraft(draft: Draft, data: Inputs, history: HistoryRow
         issue("missing_rating_reason", id, "星を付けた理由を、根拠に照らして記入してください。");
       }
       if (entry.chartIds.length === 0) issue("invalid_chart", id, "星の根拠に関係するグラフを選んでください。");
-      if (entry.adviceIntent === "no-suggestion") issue("invalid_advice_intent", id, "星を付ける項目には、次に選べる工夫の方向を指定してください。");
+      if (!editorial && entry.adviceIntent === "no-suggestion") issue("invalid_advice_intent", id, "星を付ける項目には、次に選べる工夫の方向を指定してください。");
     }
     const usedFacts = entry.evidenceIds.flatMap((key) => {
       const fact = factsById.get(key);
       return fact ? [fact] : [];
     });
+    if (editorial) {
+      if (usedFacts.some(({ chartId }) => chartId != null && !entry.chartIds.includes(chartId))) {
+        issue("invalid_chart", id, "選んだ根拠に対応するグラフを含めてください。");
+      }
+      const hasIntent = entry.adviceIntent != null && entry.adviceIntent !== "no-suggestion";
+      if (entry.advice ? !hasIntent || usedFacts.length === 0 || id === "overall" || id === "highlight"
+        : entry.adviceIntent != null || entry.reuseReason != null) {
+        issue("invalid_advice_intent", id, "助言は根拠と方向があるときに記入してください。主な提案は「来週に向けて」に置いてください。");
+      }
+    }
     const repetition = repeatedAdvice(entry, usedFacts, history);
     if (repetition) issues.push(repetition);
     for (const fact of usedFacts) evidence.add(fact.id);
@@ -94,8 +107,9 @@ export function checkWeeklyDraft(draft: Draft, data: Inputs, history: HistoryRow
   }
   const report: StructuredReview | null = issues.length > 0 ? null : {
     version: 1, qualityVersion: 1, sections,
+    ...(editorial ? { editorialVersion: 1 as const } : {}),
     charts: data.charts.filter(({ id }) => charts.has(id)),
-    evidence: data.facts.filter(({ id }) => evidence.has(id)),
+    evidence: availableFacts.filter(({ id }) => evidence.has(id)),
   };
   return { issues, report };
 }

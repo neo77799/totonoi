@@ -6,7 +6,7 @@ import { weeklyReviews } from "../schema";
 import { database, type SupportDatabase } from "../support/database";
 import { checkWeeklyDraft } from "./draft-quality";
 import { readWeeklyReviewInputs } from "./inputs";
-import { draftIssue, qualityCatalog, type DraftIssue } from "./quality-contract";
+import { draftIssue, editorialCatalog, qualityCatalog, type DraftIssue } from "./quality-contract";
 import { chartCatalog, structuredReview, structuredWrite } from "./structured";
 import { readVerificationGeneration, verificationGenerationField } from "./verification";
 import { weeklyReviewNoticeActions } from "./notices";
@@ -110,6 +110,7 @@ export const weeklyReviewActions = {
       verificationGeneration: verificationGenerationField,
       ...chartCatalog.shape,
       ...qualityCatalog.shape,
+      ...editorialCatalog.shape,
     }),
     async handler(ctx, { dataset, weekStart, weekEnd }) {
       requireMuseOwner(ctx, dataset);

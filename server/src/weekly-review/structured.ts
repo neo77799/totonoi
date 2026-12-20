@@ -1,5 +1,5 @@
 import { z } from "@hatch/space-sdk";
-import { adviceIntent, evidenceFact, evidenceId, qualityVersion, ratingReason, reuseReason, sectionId } from "./quality-contract";
+import { adviceIntent, editorialVersion, evidenceFact, evidenceId, qualityVersion, ratingReason, reuseReason, sectionId } from "./quality-contract";
 export { sectionId, type SectionId } from "./quality-contract";
 
 const chartId = z.string().max(32);
@@ -17,11 +17,12 @@ const chart = z.object({
 });
 export type ReviewChart = z.infer<typeof chart>;
 
+const advice = z.string().trim().min(1).max(160);
 const section = z.object({
   id: sectionId,
   stars: z.number().int().min(1).max(5).nullable(),
   evaluation: z.string().trim().min(1).max(240),
-  advice: z.string().trim().min(1).max(160),
+  advice: advice.optional(),
   chartIds: z.array(chartId).max(5),
   evidenceIds: z.array(evidenceId).max(3).optional(),
   ratingReason: ratingReason.optional(),
@@ -41,12 +42,23 @@ export const structuredReview = z.object({
   sections: z.array(section).length(sectionId.options.length),
   charts: chartCatalog.shape.charts,
   qualityVersion: qualityVersion.optional(),
+  editorialVersion: editorialVersion.optional(),
   evidence: z.array(evidenceFact).max(45).optional(),
 });
 export type StructuredReview = z.infer<typeof structuredReview>;
-export const structuredWrite = z.object({
+const draftFields = {
   qualityVersion,
   basisId: chartCatalog.shape.basisId,
-  sections: z.array(section.extend({ evidenceIds: z.array(evidenceId).max(3), adviceIntent }))
+};
+const requiredEvidenceIds = z.array(evidenceId).max(3);
+const legacyWrite = z.object({
+  ...draftFields,
+  sections: z.array(section.extend({ evidenceIds: requiredEvidenceIds, advice, adviceIntent }))
     .length(sectionId.options.length),
 }).strict();
+const editorialWrite = z.object({
+  ...draftFields,
+  editorialVersion,
+  sections: z.array(section.extend({ evidenceIds: requiredEvidenceIds })).length(sectionId.options.length),
+}).strict();
+export const structuredWrite = z.union([editorialWrite, legacyWrite]);

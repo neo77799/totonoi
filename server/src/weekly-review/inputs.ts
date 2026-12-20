@@ -4,11 +4,13 @@ import { jstCalendarDay } from "../daily/day";
 import { readGraphStartDate } from "../graph-settings";
 import type { SupportDatabase } from "../support/database";
 import { weeklyCharts } from "./charts";
+import { editorialEvidence } from "./editorial-evidence";
 import { buildEvidence } from "./evidence";
 import { average, readWeeklyObservations } from "./observations";
 import { completedWeek, type CompletedWeek } from "./week";
 
 const weekMs = 7 * 86_400_000;
+const snapshotId = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
 
 export async function readWeeklyReviewInputs(db: SupportDatabase, dataset: Dataset, week: CompletedWeek, now: number) {
   const graphStart = await readGraphStartDate(db, dataset);
@@ -40,5 +42,17 @@ export async function readWeeklyReviewInputs(db: SupportDatabase, dataset: Datas
     })),
     ...evidence,
   };
-  return { ...inputs, basisId: createHash("sha256").update(JSON.stringify(inputs)).digest("hex") };
+  const basisId = snapshotId(inputs);
+  const additions = editorialEvidence(current, previous);
+  const editorialFacts = [...evidence.facts, ...additions.map(({ fact }) => fact)];
+  const editorialRubric = evidence.rubric.map((entry) => {
+    const summary = entry.id === "overall" || entry.id === "highlight" || entry.id === "reflection";
+    return {
+      ...entry,
+      evidenceIds: [...entry.evidenceIds, ...additions
+        .filter(({ sections }) => summary || sections.includes(entry.id)).map(({ fact }) => fact.id)],
+    };
+  });
+  const editorial = { editorialVersion: 1 as const, editorialFacts, editorialRubric };
+  return { ...inputs, basisId, ...editorial, editorialBasisId: snapshotId({ basisId, ...editorial }) };
 }

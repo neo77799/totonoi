@@ -6,6 +6,7 @@ export const sectionId = z.enum([
 export type SectionId = z.infer<typeof sectionId>;
 
 export const qualityVersion = z.literal(1);
+export const editorialVersion = z.literal(1);
 export const evidenceId = z.string().min(1).max(64);
 export const ratingReason = z.string().trim().min(1).max(180);
 export const reuseReason = z.string().trim().min(10).max(180);
@@ -17,6 +18,7 @@ export const adviceIntent = z.enum([
 export const evidenceFact = z.object({
   id: evidenceId, label: z.string(), values: z.array(z.number()).min(1).max(6),
   valueLabels: z.array(z.string()).min(1).max(6), unit: z.string(), chartId: z.string().optional(),
+  summary: z.string().max(240).optional(),
 });
 export const rubricEntry = z.object({
   id: sectionId, evidenceIds: z.array(evidenceId),
@@ -26,6 +28,12 @@ export const qualityCatalog = z.object({
   qualityVersion,
   facts: z.array(evidenceFact),
   rubric: z.array(rubricEntry),
+});
+export const editorialCatalog = z.object({
+  editorialVersion,
+  editorialBasisId: z.string().regex(/^[a-f0-9]{64}$/),
+  editorialFacts: z.array(evidenceFact),
+  editorialRubric: z.array(rubricEntry),
 });
 export const draftIssue = z.object({
   code: z.enum([

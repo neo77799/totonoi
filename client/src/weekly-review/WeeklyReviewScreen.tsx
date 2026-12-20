@@ -19,7 +19,7 @@ function weekEnd(weekStart: string) {
 }
 
 function ReviewBody({ review }: { review: WeeklyReview }) {
-  if (review.structured) return <StructuredWeeklyReview report={review.structured} />;
+  if (review.structured) return <StructuredWeeklyReview report={review.structured} comment={review.totomaruComment} />;
   return (
     <div className="mt-4 space-y-4">
       <div className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--surface-soft)] p-3">
