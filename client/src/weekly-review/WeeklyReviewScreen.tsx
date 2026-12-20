@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Totomaru } from "../mascot/Totomaru";
 import { fmtShortDate } from "../records/dates";
 import type { Mode } from "../records/types";
+import { StructuredWeeklyReview } from "./StructuredWeeklyReview";
 import { useWeeklyReviews, type WeeklyReview } from "./useWeeklyReviews";
 import { WeeklyReviewSetup } from "./WeeklyReviewSetup";
 
@@ -18,6 +20,23 @@ function weekEnd(weekStart: string) {
 
 function ReportText({ review }: { review: WeeklyReview }) {
   return <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{review.body}</p>;
+}
+
+function PastReview({ review }: { review: WeeklyReview }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold tabular-nums">{periodLabel(review.weekStart, review.weekEnd)}</summary>
+      <div className="pb-3">
+        {review.structured ? open && <StructuredWeeklyReview report={review.structured} /> : (
+          <>
+            <p className="mb-3 whitespace-pre-wrap rounded-xl bg-[var(--surface-soft)] p-3 text-sm [overflow-wrap:anywhere]">{review.totomaruComment}</p>
+            <ReportText review={review} />
+          </>
+        )}
+      </div>
+    </details>
+  );
 }
 
 const card = "min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4";
@@ -42,7 +61,7 @@ export function WeeklyReviewScreen({ mode }: { mode: Mode }) {
         <section aria-labelledby="weekly-review-latest" className={card}>
           <h3 id="weekly-review-latest" className="font-bold">{latestWeekMissing ? "最新の総評" : "先週の総評"}</h3>
           <p className="mt-1 text-sm tabular-nums text-[var(--dim)]">{periodLabel(latest?.weekStart ?? latestWeek, latest?.weekEnd ?? weekEnd(latestWeek))}</p>
-          {latest ? (
+          {latest?.structured ? <StructuredWeeklyReview report={latest.structured} /> : latest ? (
             <div className="mt-4 space-y-4">
               <div className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--surface-soft)] p-3">
                 <div className="size-12 shrink-0"><Totomaru mood="normal" /></div>
@@ -61,15 +80,7 @@ export function WeeklyReviewScreen({ mode }: { mode: Mode }) {
           <h3 id="weekly-review-history" className="font-bold">過去の総評</h3>
           <ul className="mt-1 divide-y divide-[var(--border)]">
             {history.map((review) => (
-              <li key={review.weekStart}>
-                <details>
-                  <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold tabular-nums">{periodLabel(review.weekStart, review.weekEnd)}</summary>
-                  <div className="pb-3">
-                    <p className="mb-3 whitespace-pre-wrap rounded-xl bg-[var(--surface-soft)] p-3 text-sm [overflow-wrap:anywhere]">{review.totomaruComment}</p>
-                    <ReportText review={review} />
-                  </div>
-                </details>
-              </li>
+              <li key={review.weekStart}><PastReview review={review} /></li>
             ))}
           </ul>
           {query.isFetchNextPageError && <p role="alert" className="mt-2 text-sm font-bold">過去の総評を読み込めませんでした。</p>}

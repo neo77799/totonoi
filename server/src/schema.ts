@@ -6,6 +6,7 @@ import { INSPIRATIONS } from "./record-inspiration";
 import type { OtomoItem } from "./otomo";
 import type { ShopProfile } from "./shop/model";
 import type { PlanSetup, SessionSetup } from "./support/types";
+import type { StructuredReview } from "./weekly-review/structured";
 
 export const supportHolds = sqliteTable("support_holds", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -158,6 +159,7 @@ export const weeklyReviews = sqliteTable("weekly_reviews", {
   weekEnd: text("week_end").notNull(),
   body: text("body").notNull(),
   totomaruComment: text("totomaru_comment").notNull(),
+  structured: text("structured", { mode: "json" }).$type<StructuredReview>(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [primaryKey({ columns: [table.dataset, table.weekStart] })]);

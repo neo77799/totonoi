@@ -5,6 +5,7 @@ import { requireDataset } from "../deployment";
 import { weeklyReviews } from "../schema";
 import { database } from "../support/database";
 import { readWeeklyReviewInputs } from "./inputs";
+import { buildStructuredReview, chartCatalog, structuredReview, structuredWrite } from "./structured";
 import { readVerificationGeneration } from "./verification";
 import { completedWeek, latestCompletedWeekStart } from "./week";
 
@@ -20,10 +21,11 @@ const review = z.object({
   totomaruComment: comment,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  structured: structuredReview.nullable(),
 });
 
-function rowToReview({ weekStart, weekEnd, body, totomaruComment, createdAt, updatedAt }: typeof weeklyReviews.$inferSelect) {
-  return { weekStart, weekEnd, body, totomaruComment, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };
+function rowToReview({ weekStart, weekEnd, body, totomaruComment, createdAt, updatedAt, structured }: typeof weeklyReviews.$inferSelect) {
+  return { weekStart, weekEnd, body, totomaruComment, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(), structured };
 }
 
 function requireMuseOwner(ctx: Ctx, target: Dataset) {
@@ -69,43 +71,55 @@ export const weeklyReviewActions = {
       holds: z.object({ achieved: nonNegativeCount, failed: nonNegativeCount, ended: nonNegativeCount }),
       counselingCount: nonNegativeCount, dailyCheckInCount: nonNegativeCount,
       verificationGeneration,
+      ...chartCatalog.shape,
     }),
     async handler(ctx, { dataset, weekStart, weekEnd }) {
       requireMuseOwner(ctx, dataset);
-      const period = completedWeek(weekStart, Date.now(), weekEnd);
+      const now = Date.now();
+      const period = completedWeek(weekStart, now, weekEnd);
       return await database(ctx).transaction(async (db) => ({
-        ...await readWeeklyReviewInputs(db, dataset, period),
+        ...await readWeeklyReviewInputs(db, dataset, period, now),
         verificationGeneration: dataset === "test" ? await readVerificationGeneration(db) : null,
       }));
     },
   }),
   saveWeeklyReview: defineAction({
     description: "所有者のMuseが週間総評を保存します。同じ区分・週がすでにあれば内容を更新します。",
-    request: z.object({ ...week, body, totomaruComment: comment, verificationGeneration: verificationGeneration.optional() }),
+    request: z.object({
+      ...week, body, totomaruComment: comment,
+      verificationGeneration: verificationGeneration.optional(),
+      structured: structuredWrite.optional(),
+    }),
     response: z.object({ review }),
-    async handler(ctx, { verificationGeneration, ...args }) {
+    async handler(ctx, { verificationGeneration, structured, ...args }) {
       requireMuseOwner(ctx, args.dataset);
       const now = new Date(Date.now());
-      completedWeek(args.weekStart, now.getTime(), args.weekEnd);
+      const period = completedWeek(args.weekStart, now.getTime(), args.weekEnd);
       const [saved] = await database(ctx).transaction(async (db) => {
         const expected = args.dataset === "test" ? await readVerificationGeneration(db) : null;
         if ((verificationGeneration ?? null) !== expected) {
           throw new Error("データ区分や検証シナリオが変わりました。週間総評の集計からやり直してください。");
         }
+        const structure = structured
+          ? buildStructuredReview(structured, await readWeeklyReviewInputs(db, args.dataset, period, now.getTime()))
+          : null;
         return await db.insert(weeklyReviews).values({
-          ...args, createdAt: now, updatedAt: now,
+          ...args, structured: structure, createdAt: now, updatedAt: now,
         }).onConflictDoUpdate({
           target: [weeklyReviews.dataset, weeklyReviews.weekStart],
           set: {
             body: args.body,
             totomaruComment: args.totomaruComment,
+            structured: structure,
             updatedAt: sql`case when ${weeklyReviews.body} = excluded.body
               and ${weeklyReviews.totomaruComment} = excluded.totomaru_comment
+              and ${weeklyReviews.structured} is excluded.structured
               then ${weeklyReviews.updatedAt} else excluded.updated_at end`,
           },
+          setWhere: structure == null ? sql`${weeklyReviews.structured} is null` : undefined,
         }).returning();
       });
-      if (!saved) throw new Error("週間総評を保存できませんでした。");
+      if (!saved) throw new Error("カテゴリー別の週間総評です。最新の手順に沿って保存してください。");
       ctx.invalidateQueries();
       return { review: rowToReview(saved) };
     },

@@ -3,6 +3,9 @@ import { api, type ApiResponse } from "../api";
 import type { Mode } from "../records/types";
 
 export type WeeklyReview = ApiResponse<typeof api, "listWeeklyReviews">["reviews"][number];
+export type StructuredReview = NonNullable<WeeklyReview["structured"]>;
+export type WeeklyReviewSection = StructuredReview["sections"][number];
+export type WeeklyReviewChartData = StructuredReview["charts"][number];
 export const weeklyReviewsQueryKey = (mode: Mode) => ["weeklyReviews", mode] as const;
 
 export function useWeeklyReviews(dataset: Mode) {

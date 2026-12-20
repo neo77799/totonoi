@@ -120,6 +120,13 @@
       "when": 1797780400000,
       "tag": "0017_weekly_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797866800000,
+      "tag": "0018_weekly_review_structure",
+      "breakpoints": true
     }
   ]
 }
