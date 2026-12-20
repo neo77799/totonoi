@@ -3,9 +3,11 @@ import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { dataset, type Dataset } from "../action-fields";
 import { requireDataset } from "../deployment";
 import { weeklyReviews } from "../schema";
-import { database } from "../support/database";
+import { database, type SupportDatabase } from "../support/database";
+import { checkWeeklyDraft } from "./draft-quality";
 import { readWeeklyReviewInputs } from "./inputs";
-import { buildStructuredReview, chartCatalog, structuredReview, structuredWrite } from "./structured";
+import { draftIssue, qualityCatalog, type DraftIssue } from "./quality-contract";
+import { chartCatalog, structuredReview, structuredWrite } from "./structured";
 import { readVerificationGeneration, verificationGenerationField } from "./verification";
 import { weeklyReviewNoticeActions } from "./notices";
 import { completedWeek, latestCompletedWeekStart } from "./week";
@@ -14,6 +16,11 @@ const date = z.iso.date();
 const body = z.string().trim().min(1).max(2000);
 const comment = z.string().trim().min(1).max(240);
 const week = { dataset, weekStart: date, weekEnd: date };
+const draftRequest = z.object({
+  ...week, body, totomaruComment: comment,
+  verificationGeneration: verificationGenerationField.optional(),
+  structured: structuredWrite,
+});
 const review = z.object({
   weekStart: date,
   weekEnd: date,
@@ -42,6 +49,23 @@ function requireMuseOwner(ctx: Ctx, target: Dataset) {
 }
 
 const nonNegativeCount = z.number().int().nonnegative();
+
+async function inspectDraft(db: SupportDatabase, args: z.infer<typeof draftRequest>, now: number) {
+  const period = completedWeek(args.weekStart, now, args.weekEnd);
+  const expected = args.dataset === "test" ? await readVerificationGeneration(db) : null;
+  if ((args.verificationGeneration ?? null) !== expected) {
+    const issues: DraftIssue[] = [{ code: "stale_generation", sectionId: null,
+      message: "データ区分や検証シナリオが変わりました。週間総評の集計からやり直してください。" }];
+    return { issues, report: null };
+  }
+  const inputs = await readWeeklyReviewInputs(db, args.dataset, period, now);
+  const history = await db.select({
+    weekStart: weeklyReviews.weekStart, structured: weeklyReviews.structured,
+  }).from(weeklyReviews).where(and(
+    eq(weeklyReviews.dataset, args.dataset), lt(weeklyReviews.weekStart, args.weekStart),
+  )).orderBy(desc(weeklyReviews.weekStart)).limit(3);
+  return checkWeeklyDraft(args.structured, inputs, history);
+}
 
 export const weeklyReviewActions = {
   ...weeklyReviewNoticeActions,
@@ -85,6 +109,7 @@ export const weeklyReviewActions = {
       counselingCount: nonNegativeCount, dailyCheckInCount: nonNegativeCount,
       verificationGeneration: verificationGenerationField,
       ...chartCatalog.shape,
+      ...qualityCatalog.shape,
     }),
     async handler(ctx, { dataset, weekStart, weekEnd }) {
       requireMuseOwner(ctx, dataset);
@@ -96,43 +121,47 @@ export const weeklyReviewActions = {
       }));
     },
   }),
+  validateWeeklyReviewDraft: defineAction({
+    description: "所有者のMuseが週間総評の下書きの根拠・星・助言を保存前に確認します。",
+    request: draftRequest,
+    response: z.object({ issues: z.array(draftIssue) }),
+    async handler(ctx, args) {
+      requireMuseOwner(ctx, args.dataset);
+      return await database(ctx).transaction(async (db) => ({
+        issues: (await inspectDraft(db, args, Date.now())).issues,
+      }));
+    },
+  }),
   saveWeeklyReview: defineAction({
     description: "所有者のMuseが週間総評を保存します。同じ区分・週がすでにあれば内容を更新します。",
-    request: z.object({
-      ...week, body, totomaruComment: comment,
-      verificationGeneration: verificationGenerationField.optional(),
-      structured: structuredWrite.optional(),
-    }),
+    request: draftRequest,
     response: z.object({ review }),
-    async handler(ctx, { verificationGeneration, structured, ...args }) {
+    async handler(ctx, args) {
       requireMuseOwner(ctx, args.dataset);
       const now = new Date(Date.now());
-      const period = completedWeek(args.weekStart, now.getTime(), args.weekEnd);
       const [saved] = await database(ctx).transaction(async (db) => {
-        const expected = args.dataset === "test" ? await readVerificationGeneration(db) : null;
-        if ((verificationGeneration ?? null) !== expected) {
-          throw new Error("データ区分や検証シナリオが変わりました。週間総評の集計からやり直してください。");
+        const { issues, report } = await inspectDraft(db, args, now.getTime());
+        if (!report) {
+          const details = issues.slice(0, 4).map(({ code, sectionId, message }) => `${sectionId ?? "全体"} [${code}] ${message}`).join(" ");
+          throw new Error(`週間総評を保存できませんでした。validateWeeklyReviewDraft で確認してください。 ${details}`);
         }
-        const structure = structured
-          ? buildStructuredReview(structured, await readWeeklyReviewInputs(db, args.dataset, period, now.getTime()))
-          : null;
         return await db.insert(weeklyReviews).values({
-          ...args, structured: structure, createdAt: now, updatedAt: now,
+          dataset: args.dataset, weekStart: args.weekStart, weekEnd: args.weekEnd,
+          body: args.body, totomaruComment: args.totomaruComment, structured: report, createdAt: now, updatedAt: now,
         }).onConflictDoUpdate({
           target: [weeklyReviews.dataset, weeklyReviews.weekStart],
           set: {
             body: args.body,
             totomaruComment: args.totomaruComment,
-            structured: structure,
+            structured: report,
             updatedAt: sql`case when ${weeklyReviews.body} = excluded.body
               and ${weeklyReviews.totomaruComment} = excluded.totomaru_comment
               and ${weeklyReviews.structured} is excluded.structured
               then ${weeklyReviews.updatedAt} else excluded.updated_at end`,
           },
-          setWhere: structure == null ? sql`${weeklyReviews.structured} is null` : undefined,
         }).returning();
       });
-      if (!saved) throw new Error("カテゴリー別の週間総評です。最新の手順に沿って保存してください。");
+      if (!saved) throw new Error("週間総評を保存できませんでした。");
       ctx.invalidateQueries();
       return { review: rowToReview(saved) };
     },

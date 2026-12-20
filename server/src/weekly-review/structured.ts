@@ -1,10 +1,6 @@
 import { z } from "@hatch/space-sdk";
-
-export const sectionId = z.enum([
-  "overall", "pace", "hot", "ratings", "methods", "duration", "holds",
-  "mood", "rest", "weight", "intention", "counseling", "comparison", "highlight", "reflection",
-]);
-export type SectionId = z.infer<typeof sectionId>;
+import { adviceIntent, evidenceFact, evidenceId, qualityVersion, ratingReason, reuseReason, sectionId } from "./quality-contract";
+export { sectionId, type SectionId } from "./quality-contract";
 
 const chartId = z.string().max(32);
 const chart = z.object({
@@ -27,6 +23,10 @@ const section = z.object({
   evaluation: z.string().trim().min(1).max(240),
   advice: z.string().trim().min(1).max(160),
   chartIds: z.array(chartId).max(5),
+  evidenceIds: z.array(evidenceId).max(3).optional(),
+  ratingReason: ratingReason.optional(),
+  adviceIntent: adviceIntent.optional(),
+  reuseReason: reuseReason.optional(),
 }).strict();
 export type ReviewSection = z.infer<typeof section>;
 
@@ -40,34 +40,13 @@ export const structuredReview = z.object({
   version: z.literal(1),
   sections: z.array(section).length(sectionId.options.length),
   charts: chartCatalog.shape.charts,
+  qualityVersion: qualityVersion.optional(),
+  evidence: z.array(evidenceFact).max(45).optional(),
 });
 export type StructuredReview = z.infer<typeof structuredReview>;
 export const structuredWrite = z.object({
+  qualityVersion,
   basisId: chartCatalog.shape.basisId,
-  sections: structuredReview.shape.sections,
+  sections: z.array(section.extend({ evidenceIds: z.array(evidenceId).max(3), adviceIntent }))
+    .length(sectionId.options.length),
 }).strict();
-
-export function buildStructuredReview(
-  request: z.infer<typeof structuredWrite>,
-  data: z.infer<typeof chartCatalog>,
-): StructuredReview {
-  if (request.basisId !== data.basisId) {
-    throw new Error("週間総評の集計が変わりました。最新の集計から作り直してください。");
-  }
-  const sectionsById = new Map(request.sections.map((entry) => [entry.id, entry]));
-  const referenced = new Set<string>();
-  const sections = data.catalog.map(({ id, chartIds, canRate }) => {
-    const entry = sectionsById.get(id);
-    if (!entry) throw new Error("週間総評のカテゴリーを一つずつ指定してください。");
-    if ((!canRate && entry.stars != null) || (entry.stars != null && entry.chartIds.length === 0)) {
-      throw new Error(`${id} の星は、選んだ指標に根拠がある場合だけ付けてください。`);
-    }
-    const uniqueIds = new Set(entry.chartIds);
-    if (uniqueIds.size !== entry.chartIds.length || entry.chartIds.some((chart) => !chartIds.includes(chart))) {
-      throw new Error(`${id} のグラフは、このカテゴリーの集計にあるものを指定してください。`);
-    }
-    for (const chart of uniqueIds) referenced.add(chart);
-    return entry;
-  });
-  return { version: 1, sections, charts: data.charts.filter(({ id }) => referenced.has(id)) };
-}
