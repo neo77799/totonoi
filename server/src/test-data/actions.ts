@@ -40,6 +40,7 @@ export const testDataActions = {
         await tx.delete(schema.otomoSettings).where(eq(schema.otomoSettings.dataset, "test"));
         await tx.delete(schema.shopBook).where(eq(schema.shopBook.dataset, "test"));
         await tx.delete(schema.weeklyReviews).where(eq(schema.weeklyReviews.dataset, "test"));
+        await tx.delete(schema.weeklyReviewNotices).where(eq(schema.weeklyReviewNotices.dataset, "test"));
         await rotateVerificationGeneration(tx);
         await restoreTestSamples(tx, preset);
       });

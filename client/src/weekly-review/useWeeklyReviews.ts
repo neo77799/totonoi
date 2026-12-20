@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, type ApiResponse } from "../api";
 import type { Mode } from "../records/types";
 
@@ -14,5 +14,12 @@ export function useWeeklyReviews(dataset: Mode) {
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => api.listWeeklyReviews({ dataset, beforeWeekStart: pageParam ?? undefined, limit: 6 }),
     getNextPageParam: (page) => page.nextBeforeWeekStart ?? undefined,
+  });
+}
+
+export function useWeeklyReview(dataset: Mode, weekStart: string | undefined) {
+  return useQuery({
+    queryKey: [...weeklyReviewsQueryKey(dataset), "week", weekStart],
+    queryFn: weekStart ? () => api.getWeeklyReview({ dataset, weekStart }) : skipToken,
   });
 }

@@ -29,6 +29,7 @@ export function useDailyCheckIn({ mode, enabled, canOpen, manual = false, invali
   const offset = snapshot?.offset ?? 0;
   const [clock, setClock] = useState(Date.now);
   const [visit, setVisit] = useState(0);
+  const [, refreshPriority] = useState(0);
   const [manualDay, setManualDay] = useState<string>();
   const [visible, setVisible] = useState(() => !document.hidden);
   const [claims, setClaims] = useState<Partial<Record<Mode, Claim>>>({});
@@ -156,7 +157,10 @@ export function useDailyCheckIn({ mode, enabled, canOpen, manual = false, invali
     }
     void acquire().catch(() => {
       failedVisit.current.set(id, visit);
-    }).finally(() => inFlight.current.delete(id));
+    }).finally(() => {
+      inFlight.current.delete(id);
+      if (mounted.current) refreshPriority((value) => value + 1);
+    });
   }, [shouldOpen, claim, client, current?.status, day, enabled, mode, status.isFetching, visible, visit]);
 
   function releaseClaim(current: Claim) {
@@ -220,8 +224,17 @@ export function useDailyCheckIn({ mode, enabled, canOpen, manual = false, invali
     onError: (cause) => setIntentionError(cause instanceof Error ? cause.message : "予定を変更できませんでした。"),
   });
 
+  const currentClaimKey = `${mode}:${day}`;
+  const opening = enabled && visible && shouldOpen && !claim && (
+    (status.isPending && status.isFetching) || (
+      failedVisit.current.get(currentClaimKey) !== visit && closedVisit.current.get(currentClaimKey) !== visit &&
+      (inFlight.current.has(currentClaimKey) || current?.status === "available" ||
+        (current?.status === "claimed" && (retryTokens.current.has(currentClaimKey) || !!readClaimToken(mode, day))))
+    )
+  );
+
   return {
-    day, calendarDay, intention: current?.intention ?? null, claim, dialogVisible, getNow, enterHome,
+    day, calendarDay, intention: current?.intention ?? null, claim, dialogVisible, opening, getNow, enterHome,
     manualAvailable: manual && current?.status != null && current.status !== "saved" && current.status !== "skipped",
     openManually: () => {
       setManualDay(manualKey);

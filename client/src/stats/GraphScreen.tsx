@@ -27,7 +27,7 @@ type Category = keyof typeof categories;
 const ranges = [7, 30, 90, "all"] as const;
 const rangeLabel = (days: RangeDays) => days === "all" ? "全期間" : `直近${days}日`;
 
-export function GraphScreen({ mode, records, urges, weights, today, startDate, onSettings, support, counseling, serverNow, onRetrySupport, onRetryCounseling }: Source & {
+export function GraphScreen({ mode, records, urges, weights, today, startDate, onSettings, support, counseling, serverNow, onRetrySupport, onRetryCounseling, weeklyReviewWeekStart }: Source & {
   mode: Mode;
   startDate: string | null;
   onSettings: () => void;
@@ -36,8 +36,10 @@ export function GraphScreen({ mode, records, urges, weights, today, startDate, o
   serverNow?: number;
   onRetrySupport?: () => void;
   onRetryCounseling?: () => void;
+  weeklyReviewWeekStart?: string | null;
 }) {
-  const [category, setCategory] = useState<Category>("rhythm");
+  const [category, setCategory] = useState<Category>(() => weeklyReviewWeekStart ? "weekly" : "rhythm");
+  const [initialReviewWeek, setInitialReviewWeek] = useState(weeklyReviewWeekStart ?? undefined);
   const [days, setDays] = useState<RangeDays>(30);
   const [showPast, setShowPast] = useState(false);
   const now = serverNow ?? Date.now();
@@ -53,7 +55,10 @@ export function GraphScreen({ mode, records, urges, weights, today, startDate, o
         <h2 className="mb-3 font-bold">グラフ</h2>
         <div aria-label="振り返る内容" role="group" className="grid grid-cols-2 gap-2">
           {(Object.keys(categories) as Category[]).map((key) => (
-            <button type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}
+            <button type="button" key={key} aria-pressed={category === key} onClick={() => {
+              if (key !== "weekly") setInitialReviewWeek(undefined);
+              setCategory(key);
+            }}
               className={`min-h-11 rounded-xl px-2 py-1 text-xs font-bold ${key === "weekly" ? "col-span-2" : ""} ${category === key
                 ? "bg-[var(--selected)] text-[var(--selected-ink)]" : "bg-[var(--surface-soft)]"}`}>
               {categories[key]}
@@ -99,7 +104,7 @@ export function GraphScreen({ mode, records, urges, weights, today, startDate, o
         : <GraphStatus onRetry={onRetryCounseling} />)}
       {category === "rhythm" && <RhythmReview records={showPast ? records : scope.records} urges={showPast ? urges : scope.urges}
         weights={weights} today={today} startDate={startDate} showPast={showPast} stats={scope.stats} />}
-      {category === "weekly" && <WeeklyReviewScreen mode={mode} />}
+      {category === "weekly" && <WeeklyReviewScreen mode={mode} initialWeekStart={initialReviewWeek} />}
     </div>
   );
 }

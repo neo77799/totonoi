@@ -6,14 +6,14 @@ import { weeklyReviews } from "../schema";
 import { database } from "../support/database";
 import { readWeeklyReviewInputs } from "./inputs";
 import { buildStructuredReview, chartCatalog, structuredReview, structuredWrite } from "./structured";
-import { readVerificationGeneration } from "./verification";
+import { readVerificationGeneration, verificationGenerationField } from "./verification";
+import { weeklyReviewNoticeActions } from "./notices";
 import { completedWeek, latestCompletedWeekStart } from "./week";
 
 const date = z.iso.date();
 const body = z.string().trim().min(1).max(2000);
 const comment = z.string().trim().min(1).max(240);
 const week = { dataset, weekStart: date, weekEnd: date };
-const verificationGeneration = z.union([z.literal("initial"), z.uuid()]).nullable();
 const review = z.object({
   weekStart: date,
   weekEnd: date,
@@ -44,6 +44,7 @@ function requireMuseOwner(ctx: Ctx, target: Dataset) {
 const nonNegativeCount = z.number().int().nonnegative();
 
 export const weeklyReviewActions = {
+  ...weeklyReviewNoticeActions,
   listWeeklyReviews: defineAction({
     description: "このスペースの週間総評を新しい週から取得します。",
     request: z.object({ dataset, beforeWeekStart: date.optional(), limit: z.number().int().min(1).max(24).default(12) }),
@@ -61,6 +62,18 @@ export const weeklyReviewActions = {
       };
     },
   }),
+  getWeeklyReview: defineAction({
+    description: "指定した週の週間総評を取得します。",
+    request: z.object({ dataset, weekStart: date }),
+    response: z.object({ review: review.nullable() }),
+    async handler(ctx, { dataset, weekStart }) {
+      requireDataset(dataset);
+      const [row] = await database(ctx).select().from(weeklyReviews).where(and(
+        eq(weeklyReviews.dataset, dataset), eq(weeklyReviews.weekStart, weekStart),
+      )).limit(1);
+      return { review: row ? rowToReview(row) : null };
+    },
+  }),
   getWeeklyReviewInputs: defineAction({
     description: "所有者のMuseが週間総評を作るために、指定した完了週の件数と集計値を取得します。",
     request: z.object(week),
@@ -70,7 +83,7 @@ export const weeklyReviewActions = {
       weight: z.object({ count: nonNegativeCount, changeKg: z.number().nullable() }),
       holds: z.object({ achieved: nonNegativeCount, failed: nonNegativeCount, ended: nonNegativeCount }),
       counselingCount: nonNegativeCount, dailyCheckInCount: nonNegativeCount,
-      verificationGeneration,
+      verificationGeneration: verificationGenerationField,
       ...chartCatalog.shape,
     }),
     async handler(ctx, { dataset, weekStart, weekEnd }) {
@@ -87,7 +100,7 @@ export const weeklyReviewActions = {
     description: "所有者のMuseが週間総評を保存します。同じ区分・週がすでにあれば内容を更新します。",
     request: z.object({
       ...week, body, totomaruComment: comment,
-      verificationGeneration: verificationGeneration.optional(),
+      verificationGeneration: verificationGenerationField.optional(),
       structured: structuredWrite.optional(),
     }),
     response: z.object({ review }),

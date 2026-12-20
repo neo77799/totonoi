@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Totomaru } from "../mascot/Totomaru";
+import { restChartIds, SleepFatigueChart } from "./SleepFatigueChart";
 import type { StructuredReview, WeeklyReviewChartData, WeeklyReviewSection } from "./useWeeklyReviews";
 import { WeeklyReviewChart } from "./WeeklyReviewChart";
 
@@ -21,7 +22,7 @@ const categoryLabels = {
   reflection: "今週の反省",
 } satisfies Record<WeeklyReviewSection["id"], string>;
 
-function Stars({ value }: { value: WeeklyReviewSection["stars"] }) {
+export function WeeklyReviewStars({ value }: { value: WeeklyReviewSection["stars"] }) {
   if (value == null) return <span className="shrink-0 text-xs font-bold text-[var(--dim)]">評価保留</span>;
   return <span className="shrink-0 font-bold text-[var(--accent-deep)]" role="img" aria-label={`5つ星のうち${value}つ星`}>
     {"★".repeat(value)}{"☆".repeat(5 - value)}
@@ -33,6 +34,7 @@ function CategoryContent({ section, charts, overall }: {
   charts: ReadonlyMap<string, WeeklyReviewChartData>;
   overall?: boolean;
 }) {
+  const firstRestChart = section.chartIds.findIndex((id) => id === restChartIds.sleep || id === restChartIds.fatigue);
   return (
     <div className="grid min-w-0 gap-3">
       <div className="grid gap-1">
@@ -47,7 +49,10 @@ function CategoryContent({ section, charts, overall }: {
         </div>
       </div>
       {section.chartIds.length === 0 ? <p className="text-sm text-[var(--dim)]">この項目のグラフはありません。</p>
-        : section.chartIds.map((id) => {
+        : section.chartIds.map((id, index) => {
+          if (id === restChartIds.sleep || id === restChartIds.fatigue) {
+            return index === firstRestChart && <SleepFatigueChart key="sleep-fatigue" sleep={charts.get(restChartIds.sleep)} fatigue={charts.get(restChartIds.fatigue)} />;
+          }
           const chart = charts.get(id);
           return chart && <WeeklyReviewChart key={id} chart={chart} />;
         })}
@@ -67,7 +72,7 @@ function FoldedCategory({ section, charts }: {
           <span aria-hidden="true" className="shrink-0 text-[var(--dim)] group-open:rotate-90">›</span>
           {categoryLabels[section.id]}
         </span>
-        <Stars value={section.stars} />
+        <WeeklyReviewStars value={section.stars} />
       </summary>
       {open && <div className="border-t border-[var(--border)] p-2 sm:p-3"><CategoryContent section={section} charts={charts} /></div>}
     </details>
@@ -84,7 +89,7 @@ export function StructuredWeeklyReview({ report }: { report: StructuredReview })
         <section className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h4 className="font-bold">{categoryLabels.overall}</h4>
-            <Stars value={overall.stars} />
+            <WeeklyReviewStars value={overall.stars} />
           </div>
           <CategoryContent section={overall} charts={charts} overall />
         </section>
