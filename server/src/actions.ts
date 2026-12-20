@@ -12,6 +12,7 @@ import { supportActions } from "./support/actions";
 import { testDataActions } from "./test-data/actions";
 import { urgeActions } from "./urges/actions";
 import { weightActions } from "./weights";
+import { weeklyReviewActions } from "./weekly-review/actions";
 
 export const Actions = {
   ...deploymentActions,
@@ -27,4 +28,5 @@ export const Actions = {
   ...recordActions,
   ...weightActions,
   ...urgeActions,
+  ...weeklyReviewActions,
 } satisfies ActionsModule;

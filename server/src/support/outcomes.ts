@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { records, supportHolds } from "../schema";
 import type { SupportDatabase } from "./database";
 import type { Dataset } from "../action-fields";
@@ -6,7 +6,8 @@ import type { Dataset } from "../action-fields";
 export type HoldResult = "achieved" | "failed";
 type HoldStatus = "active" | HoldResult | "ended";
 
-export async function readSupportHolds(db: SupportDatabase, dataset: Dataset, now: number, holdId?: number) {
+export async function readSupportHolds(db: SupportDatabase, dataset: Dataset, now: number, holdId?: number,
+  outcomePeriod?: { startMs: number; endMs: number }) {
   const rows = await db.select({
     id: supportHolds.id,
     startedAt: supportHolds.startedAt,
@@ -20,7 +21,12 @@ export async function readSupportHolds(db: SupportDatabase, dataset: Dataset, no
     failureNoticeAt: sql<number | null>`max(case when ${records.id} = ${supportHolds.failureNoticeRecordId} then ${records.occurredAt} end)`,
   }).from(supportHolds)
     .leftJoin(records, and(eq(records.supportHoldId, supportHolds.id), eq(records.dataset, dataset)))
-    .where(and(eq(supportHolds.dataset, dataset), holdId == null ? undefined : eq(supportHolds.id, holdId)))
+    .where(and(
+      eq(supportHolds.dataset, dataset),
+      holdId == null ? undefined : eq(supportHolds.id, holdId),
+      outcomePeriod && lt(supportHolds.startedAt, outcomePeriod.endMs),
+      outcomePeriod && or(gte(supportHolds.deadline, outcomePeriod.startMs), gte(supportHolds.endedAt, outcomePeriod.startMs)),
+    ))
     .groupBy(supportHolds.id).orderBy(desc(supportHolds.id));
 
   return rows.map(({ recordCount, outcomeEnabled, achievementNoticeSeen, failureNoticeSeen, failureNoticeAt, ...hold }) => {

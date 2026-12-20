@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { useQuery } from "@tanstack/react-query";
 import { TEST_PRESETS, type TestPresetId } from "../../server/src/test-data/presets";
@@ -41,6 +41,8 @@ import { SupportScreen } from "./support/SupportScreen";
 import { resetSupportDrafts } from "./support/drafts";
 import { HoldConfirmation, useHoldConfirmation } from "./support/useHoldConfirmation";
 import { useSupport } from "./support/useSupport";
+import { WeeklyReviewNotice } from "./weekly-review/WeeklyReviewNotice";
+import { useWeeklyReviewNotice } from "./weekly-review/useWeeklyReviewNotice";
 
 export function App() {
   const capabilities = useQuery({
@@ -66,6 +68,9 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const profileSettings = useProfileSettings(effectiveMode);
   const { profile } = profileSettings;
   const [tab, setTab] = useState<Tab>("home");
+  const [weeklyReviewWeekStart, setWeeklyReviewWeekStart] = useState<string | null>(null);
+  const [weeklyNoticeOpen, setWeeklyNoticeOpen] = useState(false);
+  const weeklyReturnFocus = useRef<HTMLElement | null>(null);
   const [supportEntry, setSupportEntry] = useState<"hold" | "timer">();
   const [rest, setRest] = useState<{ onFinished?: () => void }>();
   const restOpen = rest != null;
@@ -116,6 +121,8 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   function openTestPreset(preset: TestPresetId) {
     profileSettings.resetTest();
     setTestPresetRevision((revision) => revision + 1);
+    setWeeklyReviewWeekStart(null);
+    setWeeklyNoticeOpen(false);
     setSupportEntry(undefined);
     dismiss();
     clearReaction();
@@ -149,9 +156,31 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
   const homeAvailable = homeVisible && !restOpen && !holdMessage && !settingsOpen && !profileOpen && !dayOpen &&
     !sheet && !urgeSheet && !weightSheetDate && !historyOpen;
   const daily = useDailyCheckIn({ mode: effectiveMode, enabled: homeVisible, manual: profile.checkIn === "manual", invalidateRecords: invalidate,
-    canOpen: homeAvailable && support.isSuccess && !support.data?.sessions.some((session) => session.state === "running") });
+    canOpen: homeAvailable && !weeklyNoticeOpen && support.isSuccess && pendingTimer?.state !== "running" });
   const showProfileIntro = !profile.introduced && homeAvailable && !daily.dialogVisible;
   const { outcome, dismissOutcome } = useHoldOutcome(effectiveMode, support.data, homeAvailable && !daily.dialogVisible);
+  const weeklyHomeAvailable = homeAvailable && !resetTest.isPending && support.isSuccess && pendingTimer?.state !== "running";
+  const canOpenWeekly = weeklyHomeAvailable && !daily.dialogVisible && !daily.opening && !outcome;
+  const { notice, ready: noticeReady, dismiss: dismissWeeklyNotice } =
+    useWeeklyReviewNotice(effectiveMode, canOpenWeekly, testPresetRevision, timeOffset);
+  const weeklyNotice = weeklyNoticeOpen && weeklyHomeAvailable && !daily.dialogVisible ? notice : undefined;
+
+  useLayoutEffect(() => {
+    if (!weeklyHomeAvailable || !notice) {
+      if (weeklyNoticeOpen) {
+        setWeeklyNoticeOpen(false);
+        dismissWeeklyNotice();
+      }
+    } else if (canOpenWeekly && noticeReady && !weeklyNoticeOpen) {
+      weeklyReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setWeeklyNoticeOpen(true);
+    }
+  }, [canOpenWeekly, dismissWeeklyNotice, notice, noticeReady, weeklyHomeAvailable, weeklyNoticeOpen]);
+
+  const closeWeeklyNotice = () => {
+    setWeeklyNoticeOpen(false);
+    dismissWeeklyNotice();
+  };
   const recordUrgeNow = () => openUrgeSheet({ id: null, datetime: localInputValue(new Date()), showDatetime: false });
 
   return (
@@ -160,7 +189,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
     <ShopBookProvider mode={effectiveMode}>
     <ShopHistoryProvider records={records}>
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <div inert={holdMessage != null || restOpen || daily.dialogVisible || profileOpen}>
+      <div inert={holdMessage != null || restOpen || daily.dialogVisible || profileOpen || !!weeklyNotice}>
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         {/* クレヨンのかすれ・ゆがみ用フィルタ（カレンダーマーク用） */}
         <svg width="0" height="0" className="absolute" aria-hidden="true">
@@ -255,7 +284,8 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
           )}
 
           {tab === "graph" && ready && (
-            <GraphScreen records={records} urges={urges} weights={weights} today={today}
+            <GraphScreen mode={effectiveMode} records={records} urges={urges} weights={weights} today={today}
+              weeklyReviewWeekStart={weeklyReviewWeekStart}
               startDate={query.data?.graphStartDate ?? null} onSettings={() => setSettingsOpen("graph")}
               support={support.data} counseling={counseling.data} serverNow={Date.now() + timeOffset}
               onRetrySupport={support.isError ? () => void support.refetch() : undefined}
@@ -264,6 +294,7 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         </main>
 
         <BottomTabs tab={tab} onChange={(next) => {
+          setWeeklyReviewWeekStart(null);
           setSupportEntry(undefined);
           setHistoryOpen(false);
           setTab(next);
@@ -332,6 +363,12 @@ function SpaceApp({ effectiveMode }: { effectiveMode: Mode }) {
         visible={daily.dialogVisible} getNow={daily.getNow} busy={daily.busy} error={daily.error}
         onSubmit={daily.submit} onSkip={daily.skip} onClose={daily.close} />}
       {holdMessage && <HoldConfirmation message={holdMessage} onAnswer={answer} />}
+      {weeklyNotice && <WeeklyReviewNotice notice={weeklyNotice} returnFocus={weeklyReturnFocus.current} onClose={closeWeeklyNotice}
+        onRead={() => {
+          closeWeeklyNotice();
+          setWeeklyReviewWeekStart(weeklyNotice.weekStart);
+          setTab("graph");
+        }} />}
     </div>
     </ShopHistoryProvider>
     </ShopBookProvider>
