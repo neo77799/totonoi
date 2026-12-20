@@ -167,15 +167,11 @@ export function weeklyCharts(current: WeeklyObservations, previous: WeeklyObserv
         [{ label: "最初と最後の差", values: [previous.weightChange, current.weightChange] }]);
     }
   }
-  const allCurrent = charts.filter(({ id }) => !id.startsWith("compare-")).map(({ id }) => id);
+  const allCharts = charts.map(({ id }) => id);
   return {
     charts,
-    catalog: sectionId.options.map((id) => {
-      const chartIds = id === "overall" || id === "highlight" || id === "reflection" ? allCurrent : idsBySection.get(id) ?? [];
-      const canRate = id === "intention"
-        ? days.some((day, index) => decisions[index] != null && current.checkInActual(day) != null)
-        : chartIds.length > 0;
-      return { id, chartIds, canRate };
-    }),
+    catalog: sectionId.options.map((id) => ({
+      id, chartIds: id === "overall" || id === "highlight" || id === "reflection" ? allCharts : idsBySection.get(id) ?? [],
+    })),
   };
 }
